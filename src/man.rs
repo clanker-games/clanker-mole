@@ -300,7 +300,7 @@ fn climbs(man: &Body, up: f32, down: bool) -> Hold {
     Hold::new(CLIMBS, pose).over(14)
 }
 
-/// The right hand goes to the table, then to his mouth, and stays there a while.
+/// The right hand goes to the table, then to his mouth, and then down in front of him.
 fn takes(man: &Body, time: f32) -> Hold {
     let (b, cm) = (&man.build, man.cm);
     let share = |from: f32, to: f32| {
@@ -318,9 +318,10 @@ fn takes(man: &Body, time: f32) -> Hold {
     }
     let rest = pose.hands[1];
     let table = vec3(46.0, 12.0, 72.0) * cm;
-    let mouth = pose.neck + vec3(25.0, 8.0, 7.0) * cm;
+    let mouth = pose.neck + vec3(27.0, 13.0, -7.0) * cm;
     let at = rest + (table - rest) * reaches;
     let at = at + (mouth - at) * lifts;
+    let at = at + (pose.neck + vec3(36.0, 17.0, -24.0) * cm - at) * share(1.9, 2.35);
     pose.reach(1, at + (rest - at) * leaves, vec3(-0.3, 1.0, -0.8));
     Hold::new(TAKES, pose).on_feet().over(10)
 }

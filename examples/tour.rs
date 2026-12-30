@@ -79,10 +79,12 @@ fn main() {
         for vice in mole::rules::Vice::ALL {
             world.man.begins(mole::man::Doing::Takes);
             world.enters(mole::night::Scene::Passes(mole::night::Passes::Has(vice)));
-            for _ in 0..110 {
+            for tick in 0..205 {
                 world.step(&Input::NONE, &mut Vec::new());
+                if [55, 100, 160].contains(&tick) || told("each:").is_some() && tick % 3 == 0 {
+                    picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_b{vice:?}{tick:03}.png", args[2]));
+                }
             }
-            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_b{vice:?}.png", args[2]));
         }
         return;
     }

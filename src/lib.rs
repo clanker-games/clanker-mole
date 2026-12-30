@@ -250,7 +250,7 @@ impl World {
             Scene::Case => self.case().map_or_else(|| self.man.camera(&self.tuning), |case| aside(case.shot)),
             Scene::After { .. } => look(self.pressed().0.shot),
             Scene::Crate => aside(CRATE_SHOT),
-            Scene::Passes(Passes::Has(_)) => look((vec3(1.75, -4.3, 1.62), vec3(0.4, -3.95, 1.42))),
+            Scene::Passes(Passes::Has(_)) => look((vec3(1.5, -4.95, 1.6), vec3(0.42, -4.05, 1.42))),
             Scene::Passes(Passes::Among) => look((at(-2.9, 7.3, 1.65), at(-5.6, 5.5, 1.15))),
             Scene::Passes(Passes::Amends) => look((at(2.0, -3.0, 1.8), at(5.6, -5.0, 1.0))),
             Scene::Passes(Passes::Home) => look((at(0.35, 1.55, 1.5), at(2.3, 3.6, 0.95))),
