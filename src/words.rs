@@ -5,7 +5,7 @@ use engine::prelude::*;
 
 use crate::folk::{Way, Who};
 use crate::place::{Place, north};
-use crate::rules::{Bar, End, Shown, Shut, Tone, Upgrade, Vice, Why};
+use crate::rules::{Bar, End, Gear, Place as Holds, Shown, Shut, Slot, Tone, Upgrade, Vice, Why};
 
 pub struct Said {
     pub id: &'static str,
@@ -47,7 +47,7 @@ const fn at(x: f32, north: f32, up: f32) -> Vec3 {
     vec3(x, -north, up)
 }
 
-pub const CASES: [Staged; 7] = [
+pub const CASES: [Staged; 6] = [
     Staged {
         id: "boy",
         name: "The boy",
@@ -144,11 +144,11 @@ pub const CASES: [Staged; 7] = [
                 badly: "They want to know why your screens were dark.",
             },
             Said {
-                id: "tram",
-                button: "Cut the tram line instead, with a tram in the tunnel",
-                after: "The line goes dead. Far away, somebody starts to shout.",
-                well: "They walked out of the tunnel by the light of matches.",
-                badly: "The tram stood in the dark too long. Not everyone walked out.",
+                id: "shelter",
+                button: "Cut the heat to the night shelter instead, on the coldest night",
+                after: "Down the road a row of warm windows goes dark.",
+                well: "They burned the benches, and slept in one heap. Everyone woke up.",
+                badly: "It was a very cold night. Not everyone woke up.",
             },
             Said {
                 id: "cut",
@@ -234,43 +234,6 @@ pub const CASES: [Staged; 7] = [
         ],
     },
     Staged {
-        id: "tape",
-        name: "The tape",
-        job: "There is a tape on your desk. Sit down with it.",
-        place: Place::Den,
-        spot: north(-1.0, 3.6),
-        him: (north(-1.0, 4.35), NORTH),
-        shot: (at(0.75, 5.15, 1.5), at(-1.5, 4.0, 1.12)),
-        lens: (at(1.2, 12.4, 3.8), at(5.2, 16.0, 0.8)),
-        cast: &[],
-        well: &[(Who::Clerk, north(5.0, 15.9), 2.4, Way::Talks), (Who::Guard, north(3.6, 16.6), 0.1, Way::Plain)],
-        badly: &[(Who::Docker, north(5.2, 15.8), 2.6, Way::Bound), (Who::Docker, north(4.6, 16.5), 2.4, Way::Bound), (Who::Guard, north(3.9, 15.2), -0.7, Way::Waits)],
-        tells: &["You have a judge on tape, taking money from the Works.", "Your handler wants it, and so does the Works."],
-        said: &[
-            Said {
-                id: "play",
-                button: "Give it to your handler: it ruins the judge, and his daughter with him",
-                after: "Your handler plays it twice, and asks what else was in the room.",
-                well: "The judge is gone. The next one is more careful.",
-                badly: "The judge's daughter was in the paper too.",
-            },
-            Said {
-                id: "sell",
-                button: "Give it to the Works: they own the judge from then on",
-                after: "They play it once, laugh, and lock it away.",
-                well: "The judge does as he is told. Nobody notices.",
-                badly: "The judge sent nine dockers away for ten years.",
-            },
-            Said {
-                id: "wipe",
-                button: "Wipe it, tell both it was blank, and carry what you heard",
-                after: "Now the reels play only rain. You still know every word.",
-                well: "Nobody asks about the tape.",
-                badly: "You hear the judge's voice when you try to sleep.",
-            },
-        ],
-    },
-    Staged {
         id: "gallows",
         name: "The gallows",
         job: "They want everyone at the gate of the Works, up the street.",
@@ -350,11 +313,113 @@ pub fn fight(risk: f32, near: bool) -> &'static str {
     }
 }
 
+/// The great job.
+pub const GREAT: &[&str] = &["The Works wants its great shaft through by morning.", "Every mole man goes down. You go where the roof is worst.", "It runs along your own tunnel. What you dig tonight counts."];
+/// Hour after hour of it.
+pub const DEEP: [&str; 5] = ["Hold {use} to dig. Five hours.", "Dust comes out of the roof.", "The props are creaking.", "Somebody behind you has stopped digging.", "Somebody shouts your name."];
+pub const UNDER_ROCK: &[&str] = &["Then it's dark.", "You hear them dig. You hear one of them say your name, and another tell him to stop.", "They get most of you out."];
+pub const UNDER_NOTHING: &[&str] = &["Then it's dark.", "The rock comes down where there is nothing left to break.", "This time they send for the doctor at once."];
+pub const DOCTOR: &[&str] = &["The Works sends its doctor to your den.", "\"A man with a piece missing does a piece of the work,\" he says.", "Nobody asks you."];
+pub const BUYER: &str = "A man in a clean coat stands by your stove. He buys parts.";
+pub const NOT_SOLD: &str = "Everyone sells in the end. Good night.";
+pub const SOLD: &str = "He wraps it in a clean cloth, and pays.";
+pub const BARE: &str = "Every night is an hour shorter.";
+
+pub const HAUNTED: &str = "Five nights and not one kind thing. You see their faces when you lie down.";
+pub const LANDED: &str = "You're calmer now, and all that you didn't feel comes down on you at once.";
+pub const NUMB: &str = "You're so angry that you hardly feel anything else. It waits for you.";
+/// How closely they watch tonight: not at all, or twice over.
+pub const EYES: [&str; 2] = ["The cameras hang their heads. Nobody is at the screens tonight.", "Every red light in the street is on. Tonight they watch everything."];
+
+/// A place on him: its name at the bench, and as it is.
+pub fn slot(slot: Slot) -> (&'static str, &'static str) {
+    match slot {
+        Slot::Hand => ("Hands", "Two hands, all claw."),
+        Slot::Legs => ("Legs", "Two legs, a man's."),
+        Slot::Heart => ("Heart", "Your own. It's a big one, for a mole."),
+        Slot::Eye => ("Eyes", "Two small ones. They were never good."),
+    }
+}
+
+/// What the buyer asks for.
+pub fn own(slot: Slot) -> &'static str {
+    match slot {
+        Slot::Hand => "Your left arm",
+        Slot::Legs => "Your right leg",
+        Slot::Heart => "Your heart",
+        Slot::Eye => "Your left eye",
+    }
+}
+
+/// What is in a place, for the bench.
+pub fn holds(at: Slot, holds: Holds) -> &'static str {
+    match holds {
+        Holds::Own => slot(at).1,
+        Holds::Wears(worn) => gear(worn).0,
+        Holds::Bare => "Nothing. The Works will send its doctor.",
+        Holds::StandIn => stand_in(at).0,
+        Holds::Bionic => bionic(at).0,
+    }
+}
+
+/// As it is lost.
+pub fn lost(slot: Slot) -> (&'static str, &'static str) {
+    match slot {
+        Slot::Hand => ("YOUR LEFT ARM IS GONE", "They have pinned up your sleeve."),
+        Slot::Legs => ("YOUR RIGHT LEG IS GONE", "Somebody has left you a crutch."),
+        Slot::Heart => ("YOUR HEART IS RUINED", "It still beats, now and then. You can hear it skip."),
+        Slot::Eye => ("YOUR LEFT EYE IS GONE", "Half of everything is dark, and stays dark."),
+    }
+}
+
+/// What it means to miss it.
+pub fn lack(slot: Slot) -> &'static str {
+    match slot {
+        Slot::Hand => "You dig half as fast, tire more, and lose more fights.",
+        Slot::Legs => "Every job costs 2 more fatigue, and an hour more unless it's a cruel one.",
+        Slot::Heart => "A day's sleep takes off 4 less fatigue.",
+        Slot::Eye => "Watching the screens no longer helps how things turn out.",
+    }
+}
+
+/// The cheap thing: its name, what it does, and once he has it.
+pub fn stand_in(slot: Slot) -> (&'static str, &'static str, &'static str) {
+    match slot {
+        Slot::Hand => ("A hook", "Half the trouble, and 1 more fatigue a night.", "It holds a lamp, and not much else. +1 fatigue every night you wear it."),
+        Slot::Legs => ("A peg leg", "Half the trouble, 1 more fatigue a night, and people hear you coming.", "You can hear yourself coming. So can they. +1 fatigue every night you wear it."),
+        Slot::Heart => ("Hand bellows", "Half the trouble, and 1 more fatigue a night.", "You squeeze it in time with your steps, and try not to lose count. +1 fatigue every night you wear it."),
+        Slot::Eye => ("A glass marble", "Half the trouble, and 1 more fatigue a night.", "It was some child's. It looks the other way. +1 fatigue every night you wear it."),
+    }
+}
+
+/// What is put there for good: its name, what it does, and once it is in.
+pub fn bionic(slot: Slot) -> (&'static str, &'static str, &'static str) {
+    match slot {
+        Slot::Hand => ("A full robot hand", "It digs three times as fast and wins more fights, but kindness calms you less.", "It closes before you tell it to."),
+        Slot::Legs => ("Metal legs", "No job is too far on foot now, and you outrun half of your fights.", "They never get tired. The rest of you does."),
+        Slot::Heart => ("A pump heart", "A day's sleep takes off 6 more fatigue.", "It doesn't skip. It doesn't race for anybody, either."),
+        Slot::Eye => ("A camera eye", "You watch the screens in no time, and what you watch never goes badly. A good mood no longer calms you by itself.", "It has a small red light in it. Now you're one of theirs."),
+    }
+}
+
+/// What he straps on.
+pub fn gear(gear: Gear) -> (&'static str, &'static str) {
+    match gear {
+        Gear::Claws => ("Steel claws", "Dig three hours in a night and a fourth comes free. Better in a fight. A kind man with claws gets noticed a little more."),
+        Gear::Gloves => ("Thick gloves", "A cruel choice costs 1 less anger."),
+        Gear::Braces => ("Knee braces", "The first 3 hours of digging in a night cost 1 less fatigue each."),
+        Gear::Soles => ("Soft soles", "When you look away or go around them, you get noticed less."),
+        Gear::Vest => ("A warm vest", "A day's sleep takes off 2 more fatigue."),
+        Gear::Lens => ("A lens", "What you watch goes badly half as often."),
+    }
+}
+
 /// Why a button costs what it does tonight, on the button and then in full.
 pub fn why(why: Why) -> (&'static str, &'static str) {
     match why {
         Why::Heat => ("they ask for worse", "They ask for worse now, so a cruel job costs more anger."),
-        Why::Numb => ("numb", "Numb: after one cruel night, the next weighs less."),
+        Why::Used => ("used to it", "Used to it: after one cruel night, the next weighs less."),
+        Why::Numb => ("numb", "Numb: this angry, you feel half of it. The rest waits until you calm down."),
         Why::Restless => ("restless", "Restless: after a good night, the next good deed does less for you."),
         Why::Worn => ("worn out", "You're worn out, so kindness calms you less."),
         Why::Gloomy => ("gloomy", "You're gloomy, so kindness calms you less."),
@@ -362,6 +427,10 @@ pub fn why(why: Why) -> (&'static str, &'static str) {
         Why::OnFoot => ("on foot", "On foot: with no tunnel yet, you walk there and back."),
         Why::Unseen => ("your papers", "Your papers are good. The first kind choice goes unnoticed."),
         Why::Breath => ("a deep breath", "A deep breath takes off 1 more."),
+        Why::Drill => ("metal hand", "The metal hand is no good at kindness: it calms you less."),
+        Why::Leg => ("on one leg", "On one leg everything out there takes more out of you."),
+        Why::NoEyes => ("nobody looks", "Nobody is at the screens tonight. Whatever you do, nobody sees."),
+        Why::Eyes => ("they watch", "Every screen is manned tonight. Whatever you do counts twice."),
     }
 }
 
@@ -376,7 +445,7 @@ pub fn shut(shut: Shut) -> &'static str {
 
 pub fn bar(bar: Bar) -> (&'static str, &'static str) {
     match bar {
-        Bar::Anger => ("anger", "Anger. When it's full, only cruelty is left. Four nights of that, and you're lost."),
+        Bar::Anger => ("anger", "Anger. When it's full, only cruelty is left. Three nights of that, and you're lost."),
         Bar::Wounds => ("wounds", "Wounds. When they're full, one more kills you."),
         Bar::Fatigue => ("fatigue", "Fatigue. When it's full, you lose hours of every night."),
         Bar::Gloom => ("gloom", "Gloom. When it's full, kindness does nothing for you."),
@@ -466,7 +535,7 @@ pub const TIRED: [&str; 2] = ["You can't stand up straight.", "You could sleep t
 pub const TIRED_BUTTONS: [(&str, &str); 2] = [("Sleep the night through", "The whole night."), ("Go out anyway", "Four hours is all you have in you.")];
 
 pub const PAPER_WATCH: (&str, &str) = ("WORKS DOUBLES ITS WATCH", "They look closer from tonight. Anything but a cruel job gets noticed more.");
-pub const PAPER_DEAR: (&str, &str) = ("WORKS ASKS MORE OF ITS MEN", "They ask for worse from tonight. A cruel job costs 3 more anger.");
+pub const PAPER_DEAR: (&str, &str) = ("WORKS ASKS MORE OF ITS MEN", "They ask for worse from tonight. A cruel job costs 4 more anger.");
 
 pub fn end(end: End, last: Option<&str>, wall: bool, way_up: bool) -> Vec<&'static str> {
     match end {

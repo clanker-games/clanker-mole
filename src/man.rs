@@ -4,7 +4,8 @@ use engine::people::{Hold, Person, Pose};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::moves::{Body, LODGER};
+use crate::moves::{Arm, Body, LODGER, Leg};
+use crate::rules::{Place as Holds, Run, Slot};
 use crate::place::{CM, M, Place, north};
 use crate::{HURRY, Tuning};
 
@@ -52,6 +53,9 @@ pub struct Man {
     pub sat: f32,
     /// How much of his wounds show in his walk, which comes after the wounds.
     pub limps: f32,
+    /// What his left arm and his right leg are: 0 his own, 1 something worn or a stand-in, 2 nothing.
+    pub arm: u8,
+    pub leg: u8,
     pub person: Person,
     /// Where the eye looks, and how far behind him it is.
     pub yaw: f32,
@@ -85,12 +89,41 @@ impl Man {
             time: 0.0,
             sat: 0.0,
             limps: 0.0,
+            arm: 0,
+            leg: 0,
             person: Person::new(&man.build, &man.walk(0.0), feet, faces),
             yaw: faces,
             pitch: PITCH,
             back: 2.4,
             goes_by: faces,
         }
+    }
+
+    /// His body as it is now, for the moves.
+    pub fn body(&self) -> Body {
+        let mut own = body();
+        own.arm = [Arm::Whole, Arm::Worn, Arm::Gone][usize::from(self.arm)];
+        own.leg = [Leg::Whole, Leg::Peg, Leg::Crutch][usize::from(self.leg)];
+        own
+    }
+
+    /// Goes by what the rules say of his arm and his leg.
+    pub fn is_made(&mut self, run: &Run) {
+        self.arm = match run.place(Slot::Hand) {
+            Holds::Own => 0,
+            Holds::Bare => 2,
+            _ => 1,
+        };
+        self.leg = match run.place(Slot::Legs) {
+            Holds::Bare => 2,
+            Holds::StandIn => 1,
+            _ => 0,
+        };
+    }
+
+    /// How far his crutch leans beside him, 0 to 1: it does while he has both hands to use.
+    pub fn leans(&self) -> f32 {
+        if matches!(self.doing, Doing::Takes | Doing::Listens | Doing::Climbs { .. }) { 1.0 } else { self.sat }
     }
 
     /// Puts him somewhere at once.
@@ -106,7 +139,7 @@ impl Man {
 
     /// Gets up from the ground at once: the picture is dark, or has been cut.
     pub fn stands_up(&mut self, at: Vec2, faces: f32) {
-        let man = body();
+        let man = self.body();
         self.at = at;
         self.person = Person::new(&man.build, &man.walk(self.limps), self.feet(), faces);
         self.begins(Doing::Walks);
@@ -141,7 +174,7 @@ impl Man {
         }
         let ahead = Vec2::from_angle(self.goes_by);
         let to = ahead * -input.axis_y() + ahead.perpendicular() * input.axis_x();
-        let slow = body().pace(self.limps) / body().pace(0.0);
+        let slow = self.body().pace(self.limps) / body().pace(0.0);
         let pace = if input.held(HURRY) { tuning.hurry } else { tuning.pace } * slow;
         let to = if to.length() > 0.0 { to.normalized() * pace } else { to };
         self.heads(to, dug);
@@ -182,7 +215,7 @@ impl Man {
 
     /// How he is held now, after the rules have moved him.
     pub fn is_held(&mut self, dug: f32, hurt: f32, tick: u32) {
-        let man = body();
+        let man = self.body();
         self.time += DT;
         self.limps += (hurt - self.limps).clamp(-0.03, 0.03);
         let feet = self.feet();
@@ -202,6 +235,10 @@ impl Man {
             Doing::Listens => takes(&man, self.time.min(1.9), true),
             Doing::Down => man.goes(&self.person, self.limps),
         };
+        let mut hold = hold;
+        if man.leg == Leg::Crutch && !matches!(self.doing, Doing::Walks | Doing::Takes | Doing::Listens | Doing::Climbs { .. } | Doing::Down) {
+            man.leans(&self.person, &mut hold, self.sat);
+        }
         let place = self.place;
         let on_ladder = matches!(self.doing, Doing::Climbs { .. });
         let _ = dug;

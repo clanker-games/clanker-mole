@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use engine::people::*;
-use engine::{Turn3, trig, vec3};
+use engine::{Turn3, Vec3, trig, vec3};
 
 // The three mole men for the engine's people kit. Lengths in centimeters: times the
 // game's units a centimeter, as clanker-assassins has CM.
@@ -93,8 +93,10 @@ pub fn tails_at(_build: &Build, j: &Joints, skirt: &Skirt, cm: f32) -> [f32; 4] 
 // limbs, so the three do the same thing and none does it like the others. Goes with
 // mole_men.rs. Times are seconds since the move began; places are in the game's units.
 
-/// A man at the game's size: `Body::new(&LODGER, CM)`, CM the units in a centimeter.
-pub struct Body { pub man: &'static Man, pub build: Build, pub cm: f32 }
+/// A man at the game's size: `Body::new(&LODGER, CM)`, CM the units in a centimeter. Set
+/// `arm` and `leg` when he loses one or has another fitted: every move below goes by them.
+#[derive(Clone)]
+pub struct Body { pub man: &'static Man, pub build: Build, pub cm: f32, pub arm: Arm, pub leg: Leg }
 
 // The numbers of the moves, for Hold::key.
 pub const DIGS: u32 = 1;
@@ -134,7 +136,20 @@ const LODGER_FIGHTS: Style = Style { slow: 0.92, wide: 0.15, apart: 0.24, guard:
 const MINER_FIGHTS: Style = Style { slow: 1.05, wide: 0.27, apart: 0.2, guard:
     [0.0, 0.0, 0.13, 0.17, 0.0, 0.12, 0.2, 0.0, -0.1, 0.8, 0.5, 1.35, 0.3, 0.66, 0.5, 1.5, 0.3] };
 
+/// What he stands on at his right: his own leg, a peg from the knee, or nothing but a crutch.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Leg { Whole, Peg, Crutch }
+
+/// His left arm: his own; one that bears a hook, claws or a metal hand, which works like his
+/// own and is held a little out so that it shows from behind; or none under a pinned-up sleeve.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Arm { Whole, Worn, Gone }
+
+fn unit3(v: Vec3) -> Vec3 { v * (1.0 / v.length().max(1e-4)) }
 fn soft(share: f32) -> f32 { let x = share.clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) }
+/// How a crutch stands that is leant on a desk.
+const LEANT: Vec3 = vec3(0.09, 0.02, 1.0);
+fn blend3(a: Vec3, b: Vec3, share: f32) -> Vec3 { a + (b - a) * share }
 fn blend(a: f32, b: f32, share: f32) -> f32 { a + (b - a) * share }
 fn wave(turns: f32) -> f32 { trig::sin((turns - turns.floor()) * std::f32::consts::TAU) }
 fn with(mut base: Angles, to: &[(usize, f32)]) -> Angles { for &(k, by) in to { base[k] += by; } base }
@@ -170,7 +185,17 @@ impl Body {
             upper_arm: b.upper_arm * cm, forearm: b.forearm * cm, spine: b.spine * cm, head: b.head * cm,
             hip_out: b.hip_out * cm, shoulder_out: b.shoulder_out * cm, shoulder_down: b.shoulder_down * cm,
         };
-        Body { man, build, cm }
+        Body { man, build, cm, arm: Arm::Whole, leg: Leg::Whole }
+    }
+
+    /// On guard. With one arm gone he keeps the other up before him.
+    fn guard(&self) -> Angles {
+        let g = self.style().guard;
+        match (self.arm, self.leg) {
+            (Arm::Gone, _) => { let mut a = arm(g, RIGHT, [0.92, 0.06, 1.4, 0.4]); (a[HIPS], a[CHEST], a[TURN]) = (g[HIPS] * 0.4, g[CHEST] * 0.1, g[TURN] * 0.3); a }
+            (_, Leg::Crutch) => with(g, &[(AHEAD, 0.06), (LOW, -0.03), (LEAN, 0.04)]),
+            _ => g,
+        }
     }
 
     fn style(&self) -> &'static Style {
@@ -181,27 +206,54 @@ impl Body {
     /// left one ahead by `apart` and the right behind by it.
     fn posed(&self, a: &Angles, wide: f32, apart: f32, out: [f32; 2]) -> Pose {
         let (b, leg) = (&self.build, self.build.leg());
+        let mut a = *a;
+        if self.arm == Arm::Gone {
+            // What is left of the arm goes a little with what the whole one would do.
+            let raised = 0.05 + 0.22 * a[LEFT];
+            a[LEFT..LEFT + 4].copy_from_slice(&[raised, 0.36, 0.45, 0.1]);
+        }
+        let a = &a;
         let hips = vec3(a[AHEAD] * leg, a[1] * leg, b.stands() - a[LOW] * leg);
         let mut pose = Pose::trunk(b, hips, a[LEAN], a[ASIDE]);
         pose.twist(a[HIPS], a[CHEST]);
         pose.look(a[NOD], a[TURN]);
-        for (side, out) in out.into_iter().enumerate() {
+        for side in 0..2 {
             let sign = if side == 0 { -1.0 } else { 1.0 };
-            pose.step(b, side, vec3(-sign * apart, sign * wide, 0.0) * leg, 0.0, out);
-            pose.knees[side] = vec3(1.0, sign * (0.12 + 0.7 * out), 0.0);
+            let wood = side == 1 && self.leg != Leg::Whole;
+            pose.step(b, side, self.foot_at(side, wide, apart), 0.0, if wood { 0.0 } else { out[side] });
+            pose.knees[side] = vec3(1.0, sign * (0.12 + 0.7 * out[side]), 0.0);
             let k = LEFT + 4 * side;
             pose.arm(b, side, a[k], a[k + 1], a[k + 2], a[k + 3]);
         }
         pose
     }
 
+    /// Where a foot goes in a move that stands still. On a crutch the right one is its end, by
+    /// his side and not behind him.
+    fn foot_at(&self, side: usize, wide: f32, apart: f32) -> Vec3 {
+        let sign = if side == 0 { -1.0 } else { 1.0 };
+        let at = match self.leg {
+            Leg::Crutch if side == 1 => vec3(0.03, 0.34, 0.0),
+            Leg::Crutch => vec3(apart * 0.5, -0.09, 0.0),
+            Leg::Peg if side == 1 => vec3(-apart * 0.8, wide + 0.03, 0.0),
+            _ => vec3(-sign * apart, sign * wide, 0.0),
+        };
+        at * self.build.leg()
+    }
+
+    /// The hand that does what a move wants of the left one, 0, or the right: with the left arm
+    /// gone it is always the right, and on a crutch always the left.
+    fn hand(&self, side: usize) -> usize { if self.arm == Arm::Gone { 1 } else if self.leg == Leg::Crutch { 0 } else { side } }
+
     // ---- walking hurt
 
     /// How fast he goes with so many of his wounds, 0 to 1, in units a second.
-    pub fn pace(&self, hurt: f32) -> f32 { self.man.speed * self.cm * (1.0 - 0.45 * hurt) }
+    pub fn pace(&self, hurt: f32) -> f32 { self.pace_on(hurt, self.leg) }
 
     /// His walk with so many of his wounds: give this one to `Person::goes` too.
-    pub fn walk(&self, hurt: f32) -> Walk {
+    pub fn walk(&self, hurt: f32) -> Walk { self.walk_on(hurt, self.leg) }
+
+    fn walk_whole(&self, hurt: f32) -> Walk {
         let (w, s, t) = (self.man.walk, self.man.walk.slow, self.man.walk.stand);
         Walk {
             slow: Step {
@@ -221,6 +273,12 @@ impl Body {
     /// one: he is off it as soon as he can be, dips and leans over it, and drags its foot.
     /// Bring `hurt` up over half a second when a wound is new, and not at once.
     pub fn goes(&self, person: &Person, hurt: f32) -> Hold {
+        let mut hold = if self.leg == Leg::Whole { self.goes_whole(person, hurt) } else { self.goes_on(person, hurt, self.leg) };
+        match self.arm { Arm::Whole => {} Arm::Worn => self.bears(person, &mut hold.pose, 0.44), Arm::Gone => self.bears(person, &mut hold.pose, 0.36) }
+        hold
+    }
+
+    fn goes_whole(&self, person: &Person, hurt: f32) -> Hold {
         let (b, leg) = (&self.build, self.build.leg());
         let walk = self.walk(hurt);
         let speed = person.speed() / leg;
@@ -283,7 +341,7 @@ impl Body {
             along(&keys, at)
         };
         let (l, r) = (hand(at), hand(at + 0.5));
-        let turn = wave(at + 0.17); // the shoulder of the hand that is ahead goes with it
+        let turn = wave(at + 0.17) * if self.leg == Leg::Crutch { 0.75 } else { 1.0 }; // the shoulder of the hand that is ahead goes with it
         let pulls = wave(2.0 * at - 0.1);
         let lean = match self.man.name { "digger" => 0.42, "lodger" => 0.36, _ => 0.3 };
         let mut a: Angles = [0.02 + 0.02 * pulls, -0.035 * turn, 0.15 - 0.02 * pulls, lean + 0.05 * pulls, 0.05 * turn, 0.1 * turn, 0.36 * turn, 0.05 + 0.05 * pulls, -0.1 * turn, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
@@ -296,7 +354,8 @@ impl Body {
     /// one, 0, or the right.
     pub fn goes_in(&self, time: f32, step: f32) -> Option<usize> {
         let beats = |t: f32| (t / self.digs_in() * 2.0 - 0.1).floor();
-        (beats(time) > beats(time - step)).then(|| (beats(time) as i32).rem_euclid(2) as usize)
+        let side = (beats(time) as i32).rem_euclid(2) as usize;
+        (beats(time) > beats(time - step) && self.hand(side) == side).then_some(side)
     }
 
     // ---- at the camera
@@ -328,8 +387,10 @@ impl Body {
         pose.look(blend(0.0, -0.1, down) + 0.25 * bows, 0.12 * wave(time / 7.0) * down);
         for side in 0..2 {
             let sign = if side == 0 { -1.0 } else { 1.0 };
-            pose.step(b, side, vec3(0.0, sign * 0.17, 0.0) * leg, 0.0, 0.18);
+            let wood = side == 1 && self.leg != Leg::Whole;
+            pose.step(b, side, if wood && self.leg == Leg::Crutch { self.foot_at(1, 0.0, 0.0) } else { vec3(0.0, sign * 0.17, 0.0) * leg }, 0.0, if wood { 0.0 } else { 0.18 });
             pose.knees[side] = vec3(1.0, sign * 0.2, 0.3);
+            if side == 0 && self.arm == Arm::Gone { pose.arm(b, 0, lean * 0.5 + 0.1, 0.36, 0.45, 0.1); continue; }
             pose.arm(b, side, lean + 0.25, 0.2, 0.5, 0.1);
             // From his knees up past the desk's edge and out on it; the left one goes on to the
             // dial. His arms are nearly long there, so the elbows are over the desk.
@@ -339,7 +400,7 @@ impl Body {
             let far = 0.92 * b.arm();
             let ahead = (far * far - (from.z - high) * (from.z - high) - (from.y - across) * (from.y - across)).max(0.0).sqrt();
             let mut to = vec3(from.x + ahead, across, high);
-            if side == 0 { to = to + vec3(1.0, 6.0, 10.0 + 1.2 * wave(time * 0.9)) * cm * near; }
+            if side == self.hand(0) { to = to + vec3(1.0, -6.0 * sign, 10.0 + 1.2 * wave(time * 0.9)) * cm * near; }
             let hand = pose.hands[side] + (knee - pose.hands[side]) * soft(share / 0.4);
             let (lifts, goes) = (soft((share - 0.36) / 0.44), soft((share - 0.54) / 0.46));
             let hand = vec3(blend(blend(hand.x, 11.0 * cm, lifts), to.x, goes), blend(blend(hand.y, sign * (b.shoulder_out + 8.0 * cm), lifts), to.y, goes), blend(hand.z, to.z + 3.0 * cm * (1.0 - goes), lifts));
@@ -363,10 +424,9 @@ impl Body {
         let (after, done) = (blow.lands * 1.35, (blow.lands * 1.35 + 0.24).min(blow.ends));
         for (side, (from, to)) in [(first, (from, to)), (1 - first, (after, done))] {
             if time > from && time < to {
-                let sign = if side == 0 { -1.0 } else { 1.0 };
                 let share = (time - from) / (to - from);
                 let still = blow.gone(to) - blow.gone(time);
-                let at = vec3(-sign * style.apart, sign * style.wide, 0.0) * leg + vec3(still, 0.0, 0.0);
+                let at = self.foot_at(side, style.wide, style.apart) + vec3(still, 0.0, 0.0);
                 let high = trig::sin(share * std::f32::consts::PI) * 0.06 * leg;
                 hold.feet[side] = Foot::Up { share, to: at, over: vec3(0.0, 0.0, high) };
             }
@@ -379,18 +439,21 @@ impl Body {
     /// On guard, between blows. `hurt` has him sink.
     pub fn guards(&self, time: f32, hurt: f32) -> Hold {
         let sway = wave(time * 0.8 / self.style().slow);
-        let a = with(self.style().guard, &[(AHEAD, 0.012 * sway), (LOW, 0.012 * wave(time * 1.6) + 0.05 * hurt), (LEAN, 0.1 * hurt), (LEFT, 0.05 * sway), (RIGHT, -0.05 * sway), (NOD, 0.1 * hurt)]);
+        let a = with(self.guard(), &[(AHEAD, 0.012 * sway), (LOW, 0.012 * wave(time * 1.6) + 0.05 * hurt), (LEAN, 0.1 * hurt), (LEFT, 0.05 * sway), (RIGHT, -0.05 * sway), (NOD, 0.1 * hurt)]);
         Hold::new(GUARDS, self.fights(&a)).on_feet().over(12)
     }
 
     /// A swipe with the claws: the left hand, 0, is quick and the right one hard.
     pub fn swipe(&self, side: usize) -> Blow {
         let slow = self.style().slow;
+        if side == 1 && self.leg == Leg::Crutch { return Blow { lands: 0.4 * slow, ends: 0.95 * slow, far: 0.0 }; }
         if side == 0 { Blow { lands: 0.25 * slow, ends: 0.58 * slow, far: 16.0 * self.cm } } else { Blow { lands: 0.33 * slow, ends: 0.74 * slow, far: 24.0 * self.cm } }
     }
     pub fn swipes(&self, side: usize, time: f32) -> Hold {
-        let g = self.style().guard;
+        if side == 1 && self.leg == Leg::Crutch { return self.jabs(time); }
+        let g = self.guard();
         let blow = self.swipe(side);
+        let hand = self.hand(side);
         // The Digger's comes down from over his head, the Miner's up from his belt and the
         // Lodger's straight across.
         let (wind, hit, past) = match self.man.name {
@@ -398,7 +461,7 @@ impl Body {
             "miner" => ([-0.3, 0.75, 0.95, 0.0], [1.15, 0.2, 0.35, 0.5], [1.85, -0.1, 0.55, 0.45]),
             _ => ([0.95, 0.95, 1.35, 0.0], [1.3, 0.16, 0.18, 0.45], [1.15, -0.3, 0.55, 0.6]),
         };
-        let (at, turn) = if side == 0 { (LEFT, -1.0) } else { (RIGHT, 1.0) };
+        let (at, turn) = if hand == 0 { (LEFT, -1.0) } else { (RIGHT, 1.0) };
         let hard = if side == 0 { 0.8 } else { 1.0 };
         let back = with(arm(g, at, wind), &[(CHEST, 0.42 * turn * hard), (HIPS, 0.12 * turn), (AHEAD, -0.04), (LOW, 0.03), (TURN, 0.3 * turn * hard)]);
         let on = with(arm(g, at, hit), &[(CHEST, -0.72 * turn * hard), (HIPS, -0.28 * turn * hard), (AHEAD, 0.05), (LOW, 0.04), (LEAN, 0.14), (TURN, -0.2 * turn * hard)]);
@@ -407,15 +470,50 @@ impl Body {
         self.blow(SWIPES + side as u32, self.fights(&along(&keys, time)), blow, time)
     }
 
+    /// The hard blow of one on a crutch: up on his good leg, he drives the end of it out from his
+    /// hip. The kit has it as a foot in the air.
+    fn jabs(&self, time: f32) -> Hold {
+        let (b, cm, leg) = (&self.build, self.cm, self.build.leg());
+        let g = self.guard();
+        let blow = self.swipe(1);
+        let (lands, ends) = (blow.lands, blow.ends);
+        let back = with(g, &[(CHEST, -0.5), (HIPS, -0.12), (1, -0.075), (AHEAD, -0.03), (LOW, 0.05), (LEAN, 0.02), (ASIDE, -0.07)]);
+        let on = with(g, &[(CHEST, 0.3), (HIPS, 0.2), (1, -0.075), (AHEAD, 0.03), (LOW, 0.06), (LEAN, 0.1), (ASIDE, -0.1)]);
+        let keys = [(0.0, g), (lands * 0.6, back), (lands, on), (lands * 1.3, on), (ends, g)];
+        let mut pose = self.fights(&along(&keys, time));
+        // Where the bar is, from his right hip, and how the crutch lies: a turn down from level.
+        let line = |at: f32| {
+            let k = |x: f32, y: f32, z: f32, down: f32| { let mut a = [0.0; 17]; a[..4].copy_from_slice(&[x, y, z, down]); a };
+            along(&[(0.0, k(3.0, 16.0, 0.0, 1.5)), (lands * 0.6, k(-17.0, 15.0, 15.0, 0.5)), (lands, k(-1.0, 13.0, 21.0, 0.1)), (lands * 1.25, k(0.0, 13.0, 20.0, 0.12)), (ends * 0.8, k(6.0, 17.0, 2.0, 1.2)), (ends, k(6.0, 17.0, -2.0, 1.45))], at)
+        };
+        let l = line(time);
+        let hip = pose.hips + pose.hip_right * b.hip_out;
+        let bar = hip + vec3(l[0], l[1], l[2]) * cm;
+        let way = vec3(trig::cos(l[3]), -0.05, -trig::sin(l[3]));
+        let tip = bar + unit3(way) * (self.bar());
+        let up = time > lands * 0.22 && time < ends * 0.8;
+        if up {
+            pose.ankles[1] = tip + vec3(0.0, 0.0, b.ankle);
+            pose.feet[1] = vec3(1.0, 0.0, 0.0);
+            pose.reach(1, bar + vec3(-6.5, 0.5, 2.5) * cm, vec3(-0.8, 0.5, 0.1));
+        }
+        let mut hold = Hold::new(SWIPES + 1, pose).on_feet().over(7);
+        if up { hold.feet[1] = Foot::Free; }
+        let _ = leg;
+        hold
+    }
+
     /// Both hands to the chest and out: it does little harm and makes room.
     pub fn shove(&self) -> Blow { let slow = self.style().slow; Blow { lands: 0.27 * slow, ends: 0.66 * slow, far: 30.0 * self.cm } }
     pub fn shoves(&self, time: f32) -> Hold {
-        let g = self.style().guard;
+        let g = self.guard();
         let blow = self.shove();
         let both = |to: [f32; 4]| arm(arm(g, LEFT, to), RIGHT, to);
-        let square = [(CHEST, -g[CHEST]), (HIPS, -g[HIPS] * 0.6), (TURN, -g[TURN])];
+        // With one hand, its shoulder goes in behind it.
+        let one = if self.hand(0) != self.hand(1) { 0.0 } else if self.hand(0) == 0 { 0.4 } else { -0.4 };
+        let square = [(CHEST, -g[CHEST] - 0.6 * one), (HIPS, -g[HIPS] * 0.6), (TURN, -g[TURN])];
         let back = with(with(both([0.42, 0.42, 1.95, 0.3]), &square), &[(AHEAD, -0.07), (LOW, 0.06), (LEAN, -0.04)]);
-        let on = with(with(both([1.42, 0.12, 0.22, 0.1]), &square), &[(AHEAD, 0.1), (LOW, 0.08), (LEAN, 0.2), (NOD, 0.06)]);
+        let on = with(with(both([1.42, 0.12, 0.22, 0.1]), &square), &[(AHEAD, 0.1), (LOW, 0.08), (LEAN, 0.2), (NOD, 0.06), (CHEST, 1.7 * one)]);
         let held = with(on, &[(AHEAD, 0.02), (LEAN, 0.05), (LEFT, 0.06), (RIGHT, 0.06)]);
         let keys = [(0.0, g), (blow.lands * 0.55, back), (blow.lands, on), (blow.lands * 1.35, held), (blow.ends, g)];
         self.blow(SHOVES, self.fights(&along(&keys, time)), blow, time)
@@ -424,10 +522,10 @@ impl Body {
     /// Both forearms up before his face, for as long as he likes. `struck` is the seconds
     /// since a blow landed on them, more than 1 for none.
     pub fn blocks(&self, struck: f32) -> Hold {
-        let g = self.style().guard;
+        let g = self.guard();
         let jolt = if (0.0..0.45).contains(&struck) { soft(struck / 0.05) * soft((0.45 - struck) / 0.4) } else { 0.0 };
         let (up, bent) = match self.man.name { "digger" => (1.15, 1.35), "lodger" => (1.0, 1.55), _ => (1.12, 1.5) };
-        let a = arm(arm(g, LEFT, [up, 0.0, bent, 0.42]), RIGHT, [up - 0.18, 0.0, bent + 0.05, 0.42]);
+        let a = if self.arm == Arm::Gone { arm(g, RIGHT, [up + 0.05, 0.0, bent - 0.05, 0.62]) } else { arm(arm(g, LEFT, [up, 0.0, bent, if self.leg == Leg::Crutch { 0.62 } else { 0.42 }]), RIGHT, [up - 0.18, 0.0, bent + 0.05, 0.42]) };
         let a = with(a, &[(LOW, 0.05 + 0.05 * jolt), (LEAN, 0.04 - 0.16 * jolt), (NOD, 0.2 + 0.1 * jolt), (CHEST, -g[CHEST] * 0.6), (TURN, -g[TURN] * 0.6), (AHEAD, -0.07 * jolt), (LEFT, -0.12 * jolt), (RIGHT, -0.12 * jolt), (LEFT + 2, 0.12 * jolt), (RIGHT + 2, 0.12 * jolt)]);
         Hold::new(BLOCKS, self.fights(&a)).on_feet().over(6)
     }
@@ -435,7 +533,7 @@ impl Body {
     /// Struck: from his left, -1, his right, 1, or from ahead, 0. It throws him back a step.
     pub fn hurt(&self) -> Blow { let slow = 0.5 + 0.5 * self.style().slow; Blow { lands: 0.16 * slow, ends: 0.72 * slow, far: -26.0 * self.cm } }
     pub fn hurts(&self, from: f32, time: f32) -> Hold {
-        let g = self.style().guard;
+        let g = self.guard();
         let blow = self.hurt();
         let flung = [0.5, 0.55, 0.75, 0.0];
         let snap = with(arm(arm(g, LEFT, flung), RIGHT, flung), &[(LEAN, -0.32), (LOW, 0.02), (AHEAD, -0.05), (NOD, if from == 0.0 { -0.4 } else { -0.05 }), (TURN, -g[TURN] - 0.62 * from), (CHEST, 0.42 * from - 0.1), (HIPS, 0.14 * from), (ASIDE, -0.16 * from)]);
@@ -445,6 +543,137 @@ impl Body {
         let mut hold = self.blow(HURTS, self.fights(&along(&keys, time)), blow, time);
         hold.over = 3;
         hold
+    }
+
+    // ---- with a leg gone: the right one
+
+    /// How fast he goes on that leg, in units a second.
+    pub fn pace_on(&self, hurt: f32, leg: Leg) -> f32 { self.man.speed * self.cm * (1.0 - 0.45 * hurt) * match leg { Leg::Whole => 1.0, Leg::Peg => 0.8, Leg::Crutch => 0.62 } }
+
+    /// `walk` for that leg: give this one to `Person::goes` too.
+    pub fn walk_on(&self, hurt: f32, leg: Leg) -> Walk {
+        let w = self.walk_whole(hurt);
+        let (s, t) = (w.slow, w.stand);
+        match leg {
+            Leg::Whole => w,
+            Leg::Peg => Walk { slow: Step { stride: s.stride * 0.82, sway: s.sway + 0.035, drop: 0.0, wide: s.wide + 0.02, hips_turn: s.hips_turn + 0.05, arm_out: s.arm_out + 0.06, bounce: -0.02, ..s }, walks: w.walks * 0.8, stand: Stand { shift: 0.0, ..t }, ..w },
+            Leg::Crutch => Walk { slow: Step { stride: s.stride * 0.66, down: 0.66, sway: s.sway + 0.02, drop: 0.0, lean: s.lean + 0.08, nod: s.nod + 0.05, hips_turn: 0.03, arm_out: s.arm_out + 0.08, arm_swing: s.arm_swing * 0.7, bounce: -0.03, push: 0.4, ..s }, walks: w.walks * 0.62, stand: Stand { shift: 0.0, lean: t.lean + 0.05, ..t }, ..w },
+        }
+    }
+
+    /// Standing or walking on a peg or a crutch in place of his right leg. The kit still
+    /// walks on two feet: the right one is the end of the peg, or of the crutch.
+    pub fn goes_on(&self, person: &Person, hurt: f32, on: Leg) -> Hold {
+        if on == Leg::Whole { return self.goes_whole(person, hurt); }
+        let (b, leg, cm) = (&self.build, self.build.leg(), self.cm);
+        let walk = self.walk_on(hurt, on);
+        let going = person.speed() / leg >= walk.still;
+        // Off the wood sooner than off the foot.
+        let mut seen = person.clone();
+        seen.phase = (person.phase + (0.2 + 0.12 * hurt) / std::f32::consts::TAU * wave(person.phase - 0.8)).rem_euclid(1.0);
+        let mut hold = walk.hold(b, &seen);
+        let down = walk.step_at(person.speed() / leg).down;
+        let on_it = if going { wave(seen.phase - 0.5 - down * 0.5 + 0.25).max(0.0) } else { 0.0 };
+        let pose = &mut hold.pose;
+        // The end of it is a point: it does not roll from heel to toe.
+        let flat = unit3(vec3(pose.feet[1].x, pose.feet[1].y, 0.0));
+        let aside = match on { Leg::Peg => vec3(0.0, 0.05, 0.0), _ => vec3(if going { 0.06 } else { 0.1 }, 0.24, 0.0) } * leg;
+        let mut lifted = 0.0;
+        if let Foot::Up { share, to, over } = &mut hold.feet[1] {
+            // Swung round from the hip, since no knee and no ankle lets it by.
+            lifted = trig::sin(share.clamp(0.0, 1.0) * std::f32::consts::PI);
+            let high = if on == Leg::Peg { 0.045 } else { 0.07 };
+            (*over, *to) = (vec3(0.0, if on == Leg::Peg { 0.09 } else { 0.03 }, high) * (leg * lifted), *to + aside);
+            pose.ankles[1] = *to + *over + vec3(0.0, 0.0, b.ankle);
+        } else {
+            pose.ankles[1] = vec3(pose.ankles[1].x, pose.ankles[1].y, b.ankle) + aside;
+        }
+        pose.feet[1] = flat;
+        let falls;
+        if on == Leg::Peg {
+            // The hip goes up to let the peg by, and he drops onto it.
+            pose.hip_right.z += 0.16 * lifted;
+            pose.shift(vec3(0.0, 0.0, -0.02 * leg * on_it));
+            falls = vec3(0.02, 0.1 * on_it - 0.09 * lifted, 0.0) * b.spine;
+        } else {
+            // His weight hangs from the crutch while the good leg goes by.
+            pose.shift(vec3(0.0, if going { 0.03 * leg * on_it } else { 0.02 * leg }, 0.0));
+            falls = vec3(0.05 * lifted, 0.05 + 0.04 * on_it, 0.0) * b.spine;
+        }
+        pose.neck = pose.neck + falls;
+        pose.hands = pose.hands.map(|hand| hand + falls);
+        if on == Leg::Crutch {
+            self.leans(person, &mut hold, 0.0);
+            return hold;
+        } else if self.man.name == "lodger" {
+            pose.reach(1, pose.neck + vec3(13.5, 1.0, -37.0) * cm, vec3(-0.5, 0.9, -0.7));
+        }
+        hold
+    }
+
+    /// How high the crutch's bar is over its end: his own crutch is cut to him.
+    fn bar(&self) -> f32 { 84.0 * self.build.leg() / 83.13 }
+
+    /// Puts his right hand on the crutch's bar, wherever the crutch stands. `goes` does it by
+    /// itself; call this after every other move of one who is on a crutch, and before
+    /// `Person::hold`. `sat` is how far he has sat down: he then leans it on the desk and lets go.
+    pub fn leans(&self, person: &Person, hold: &mut Hold, sat: f32) {
+        if hold.feet[1] == Foot::Free { return; }
+        let cm = self.cm;
+        let tip = Frame::level(person.feet, person.heading).place_in(person.sole(1));
+        let under = hold.pose.shoulder(&self.build, 1) + vec3(1.0, 5.0, -10.0) * cm;
+        let way = unit3(blend3(unit3(under - tip), LEANT, soft(sat / 0.4)));
+        let hand = tip + way * (self.bar()) + vec3(-3.0, 0.5, 7.0) * cm;
+        let lets = soft((sat - 0.45) / 0.4);
+        let (to, pole) = (hold.pose.hands[1], hold.pose.elbows[1]);
+        let mut at = blend3(hand, to, lets);
+        at.z += 5.0 * cm * trig::sin(lets * std::f32::consts::PI);
+        hold.pose.reach(1, at, blend3(vec3(-1.0, 0.55, 0.1), pole, lets));
+    }
+
+    /// Has him hold the left arm out from his side, over what a walk or a stand does with it: a
+    /// hook, claws or a metal hand (`out` 0.44) then shows from behind him; a pinned-up sleeve hangs
+    /// limp from what is left of the arm (0.36).
+    pub fn bears(&self, person: &Person, pose: &mut Pose, out: f32) {
+        let going = person.speed() / self.build.leg() >= self.man.walk.still;
+        let swing = if going { wave(person.phase + 0.29) } else { 0.0 };
+        pose.arm(&self.build, 0, 0.06 + 0.13 * swing, out, 0.42 + 0.05 * swing, 0.12);
+    }
+
+    /// Where to draw what he stands on in place of the right leg, and the stump over it. The
+    /// peg hangs from the knee and the crutch stands on its end; both reach the ground where
+    /// the kit has the foot. `sat` is how far he has sat down, 0 for any other move.
+    pub fn prop(&self, person: &Person, joints: &Joints, on: Leg, sat: f32) -> Option<[(Vec3, Turn3); 2]> {
+        let (b, cm) = (&self.build, self.cm);
+        let tip = if person.stands_on(1) { person.sole(1) } else { joints.ankles[1] - vec3(0.0, 0.0, b.ankle) };
+        let (hip, knee, right) = (joints.hip_joints[1], joints.knees[1], joints.hip_right);
+        let up = unit3(joints.neck - joints.hips);
+        // A stump hangs, and goes a little with the leg that would be there.
+        let thigh = unit3(hip - knee);
+        let hangs = unit3(up * 0.35 + thigh * 0.3 + vec3(0.0, 0.0, 0.5));
+        let stump = (hip, turn_of(blend3(hangs, thigh, soft(sat / 0.8)), right));
+        match on {
+            Leg::Whole => None,
+            Leg::Peg => Some([(knee, turn_of(knee - tip, right)), stump]),
+            Leg::Crutch => {
+                let palm = joints.wrists[1] + unit3(joints.wrists[1] - joints.elbows[1]) * (7.5 * cm);
+                let way = blend3(unit3(palm - tip), LEANT, soft(sat / 0.4));
+                Some([(tip, turn_of(way, right)), stump])
+            }
+        }
+    }
+
+    /// The joints for `coat` when the leg is gone: nothing under the stump lifts the cloth.
+    pub fn without(&self, joints: &Joints, on: Leg, sat: f32) -> Joints {
+        let mut joints = *joints;
+        if on == Leg::Crutch {
+            let hip = joints.hip_joints[1];
+            let gone = 1.0 - soft(sat / 0.8);
+            let knee = hip + (joints.knees[1] - hip) * 0.2 - vec3(0.0, 0.0, self.build.thigh * 0.8);
+            joints.ankles[1] = blend3(joints.ankles[1], knee - vec3(0.0, 0.0, self.build.shin), gone);
+            joints.knees[1] = blend3(joints.knees[1], knee, gone);
+        }
+        joints
     }
 
     /// How far to turn the four pieces of his coat's skirt, as `tails` has them. `sat` is how

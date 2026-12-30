@@ -5,7 +5,7 @@ use engine::people::{Build, Fall, Person, Walk};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::man::{Doing, body};
+use crate::man::Doing;
 use crate::moves::{Body, Man as Mole};
 use crate::place::{CM, M, Place};
 
@@ -103,14 +103,13 @@ impl Brawl {
     }
 
     /// A step of him. `doing` and `time` are what the other one does.
-    pub fn steps(&mut self, doing: &mut Doing, time: &mut f32, me: Vec2, rng: &mut Rng) -> Hit {
+    pub fn steps(&mut self, own: &Body, doing: &mut Doing, time: &mut f32, me: Vec2, rng: &mut Rng) -> Hit {
         let mut hit = Hit::None;
         self.time += DT;
         if let Some((_, since)) = &mut self.over {
             *since += DT;
         }
         // What I do to him.
-        let own = body();
         if self.over.is_none() {
             match *doing {
                 Doing::Swipes { side } => {

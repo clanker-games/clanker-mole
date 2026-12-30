@@ -7,8 +7,10 @@ use engine::prelude::*;
 use crate::World;
 use crate::art::{DEN, DEN_LAMPS, GROUPS, STREET, STREET_LAMPS};
 use crate::folk::Someone;
-use crate::man::{Man, body};
+use crate::man::Man;
+use crate::moves::Leg;
 use crate::place::{CM, M, Place};
+use crate::rules::{Gear, Place as Holds, Run, Slot};
 
 /// A piece of what goes together: a solid of the meshes and where its origin is.
 pub struct Piece {
@@ -213,25 +215,104 @@ fn blot(d: &mut DrawList, feet: Vec3) {
     put(d, "blot", feet, Turn3::NONE);
 }
 
-pub fn lodger(d: &mut DrawList, man: &Man, gauge: bool) {
-    let own = body();
+/// What each of the four places is drawn with: its kind in `lodger_parts.mesh`, if any.
+fn kind(slot: Slot, holds: Holds) -> Option<&'static str> {
+    let k = match holds {
+        Holds::Own => return None,
+        Holds::Bare => 0,
+        Holds::StandIn => 1,
+        Holds::Bionic => 2,
+        Holds::Wears(gear) => {
+            return Some(match gear {
+                Gear::Claws => "claws",
+                Gear::Gloves => "gloves",
+                Gear::Braces => "braces",
+                Gear::Soles => "soles",
+                Gear::Vest => "vest",
+                Gear::Lens => "lens",
+            });
+        }
+    };
+    Some(match slot {
+        Slot::Hand => ["empty", "hook", "robot"][k],
+        Slot::Legs => ["crutch", "peg", "legs"][k],
+        Slot::Heart => ["nochest", "bellows", "heart"][k],
+        Slot::Eye => ["noeye", "glasseye", "eye"][k],
+    })
+}
+
+/// What a kind takes the place of on him, and its own pieces, each by its bone.
+type Swap = (&'static [&'static str], &'static [(&'static str, Part)]);
+fn swap(kind: &str) -> Swap {
+    use Part::*;
+    match kind {
+        "empty" => (&["lodger_arm_l", "lodger_fore_l", "lodger_hand_l"], &[("part_empty_arm_l", UpperArmLeft)]),
+        "hook" => (&["lodger_hand_l"], &[("part_hook_hook_l", ForearmLeft)]),
+        "claws" => (&[], &[("part_claws_claws_l", HandLeft), ("part_claws_claws_r", HandRight)]),
+        "gloves" => (&["lodger_hand_l", "lodger_hand_r"], &[("part_gloves_glove_hand_l", HandLeft), ("part_gloves_glove_hand_r", HandRight), ("part_gloves_glove_cuff_l", ForearmLeft), ("part_gloves_glove_cuff_r", ForearmRight)]),
+        "robot" => (&["lodger_fore_l", "lodger_hand_l"], &[("part_robot_metal_fore_l", ForearmLeft), ("part_robot_metal_fore_l2", ForearmLeft), ("part_robot_metal_hand_l", HandLeft), ("part_robot_metal_hand_l2", HandLeft)]),
+        "crutch" => (&["lodger_thigh_r", "lodger_shin_r", "lodger_foot_r"], &[]),
+        "peg" => (&["lodger_shin_r", "lodger_foot_r"], &[]),
+        "soles" => (&[], &[("part_soles_sole_l", FootLeft), ("part_soles_sole_r", FootRight), ("part_soles_legwrap_l", ShinLeft), ("part_soles_legwrap_r", ShinRight)]),
+        "braces" => (&[], &[("part_braces_brace_top_l", ThighLeft), ("part_braces_brace_top_r", ThighRight), ("part_braces_brace_low_l", ShinLeft), ("part_braces_brace_low_r", ShinRight), ("part_braces_brace_foot_l", FootLeft), ("part_braces_brace_foot_r", FootRight)]),
+        "legs" => (&["lodger_shin_l", "lodger_shin_r", "lodger_foot_l", "lodger_foot_r"], &[("part_legs_socket_l", ThighLeft), ("part_legs_socket_r", ThighRight), ("part_legs_metal_shin_l", ShinLeft), ("part_legs_metal_shin_r", ShinRight), ("part_legs_metal_foot_l", FootLeft), ("part_legs_metal_foot_r", FootRight)]),
+        "nochest" => (&[], &[("part_nochest_chest_rag", Chest)]),
+        "bellows" => (&[], &[("part_bellows_bellows", Chest), ("part_bellows_bellows_tin", Chest)]),
+        "vest" => (&[], &[("part_vest_vest", Chest), ("part_vest_vest_wire", Chest)]),
+        "heart" => (&[], &[("part_heart_pump", Chest), ("part_heart_boiler", Chest), ("part_heart_pipes", Chest)]),
+        "noeye" => (&[], &[("part_noeye_eye_rag", Head)]),
+        "glasseye" => (&[], &[("part_glasseye_eye_marble", Head)]),
+        "lens" => (&[], &[("part_lens_lens", Head)]),
+        "eye" => (&[], &[("part_eye_cam_eye", Head)]),
+        _ => (&[], &[]),
+    }
+}
+
+/// The four tails of his coat, cut short over a leg that is not his own.
+fn tails(kind: Option<&str>) -> [&'static str; 4] {
+    match kind {
+        Some("crutch") => ["lodger_tail_fl", "part_crutch_tail_fr", "lodger_tail_bl", "part_crutch_tail_br"],
+        Some("peg") => ["lodger_tail_fl", "part_peg_tail_fr", "lodger_tail_bl", "part_peg_tail_br"],
+        Some("braces") => ["part_braces_tail_fl", "part_braces_tail_fr", "part_braces_tail_bl", "part_braces_tail_br"],
+        Some("legs") => ["part_legs_tail_fl", "part_legs_tail_fr", "part_legs_tail_bl", "part_legs_tail_br"],
+        _ => ["lodger_tail_fl", "lodger_tail_fr", "lodger_tail_bl", "lodger_tail_br"],
+    }
+}
+
+/// The one who is played, with what `run` says his body is.
+pub fn lodger(d: &mut DrawList, man: &Man, gauge: bool, run: &Run) {
+    let own = man.body();
     let joints = man.person.joints(&own.build);
     if man.up.abs() < 0.05 {
         let middle = (joints.ankles[0] + joints.ankles[1]) * 0.5;
         blot(d, middle.ground().at_height(man.feet().z));
     }
-    for (bone, solids) in joints.bones(&own.build).iter().zip(LODGER) {
-        for solid in solids {
+    let kinds = Slot::ALL.map(|slot| kind(slot, run.place(slot)));
+    let swaps = kinds.map(|kind| kind.map_or((&[][..], &[][..]), swap));
+    let bones = joints.bones(&own.build);
+    for (bone, solids) in bones.iter().zip(LODGER) {
+        for solid in solids.iter().filter(|solid| !swaps.iter().any(|(gone, _)| gone.contains(solid))) {
             d.solid(solid, bone.at).orient(bone.turn);
         }
         if bone.part == Part::Head && gauge {
             d.solid("lodger_gauge", bone.at).orient(bone.turn);
         }
+        for (solid, _) in swaps.iter().flat_map(|(_, own)| own.iter()).filter(|(_, on)| *on == bone.part) {
+            d.solid(solid, bone.at).orient(bone.turn);
+        }
     }
-    if let Some(turns) = own.coat(&joints, man.sat) {
-        let hips = joints.bones(&own.build)[0];
-        let tails = ["lodger_tail_fl", "lodger_tail_fr", "lodger_tail_bl", "lodger_tail_br"];
-        for (k, (name, turn)) in tails.into_iter().zip(turns).enumerate() {
+    let leans = man.leans();
+    if let Some([wood, stump]) = own.prop(&man.person, &joints, own.leg, leans) {
+        let (woods, stumps): (&[&str], &[&str]) = if own.leg == Leg::Peg { (&["part_peg_peg_r", "part_peg_peg_r2"], &[]) } else { (&["part_crutch_crutch_r"], &["part_crutch_stump_r"]) };
+        for (solids, (at, turn)) in [(woods, wood), (stumps, stump)] {
+            for solid in solids {
+                d.solid(solid, at).orient(turn);
+            }
+        }
+    }
+    if let Some(turns) = own.coat(&own.without(&joints, own.leg, leans), man.sat) {
+        let hips = bones[0];
+        for (k, (name, turn)) in tails(kinds[Slot::Legs as usize]).into_iter().zip(turns).enumerate() {
             let ahead = if k < 2 { 10.0 } else { -10.0 };
             let at = hips.at + hips.turn.apply(vec3(ahead * CM, 0.0, 11.0 * CM));
             // Turned about the hips' own way to the right.
@@ -288,7 +369,7 @@ pub fn seen(d: &mut DrawList, world: &World, camera: Camera3) {
     }
     let near = (camera.from - (man.at * M).at_height(camera.from.z)).length() < 0.55 * M;
     if !near && !tube && world.scene != crate::night::Scene::Pick {
-        lodger(d, man, world.gauged());
+        lodger(d, man, world.gauged(), &world.run);
     }
     d.end_scene();
     if tube {

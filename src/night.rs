@@ -7,14 +7,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::brawl::{Brawl, Hit, lies};
 use crate::folk::{Way, Who};
-use crate::man::{Doing, body, wrapped};
+use crate::man::{Doing, wrapped};
 use crate::place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, Place, north};
-use crate::rules::{Vice, Bar, Blows, End, Later, Run, Shown, Upgrade, Why};
+use crate::flesh::BENCH;
+use crate::rules::{Bar, Blows, End, Gear, Later, Run, Shown, Slot, Upgrade, Vice, Why};
 use crate::{Bars, BLOCK, Event, SHOVE, SWIPE, USE, World, den, street, words};
 
 /// What stays when he falls, and what a save keeps beside the run.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Kept {
+    /// How closely they will watch the street tonight: not at all, as ever, or twice over.
+    pub eyes: i32,
     /// The push has been played: later runs begin in the den.
     pub opened: bool,
     /// Which lines the handler has said.
@@ -38,6 +41,10 @@ pub enum Card {
     Paper { dear: bool },
     End { end: End },
     Next,
+    /// The great job is tonight; the dark under the rock; and the Works' doctor.
+    Great,
+    Under,
+    Doctor,
 }
 
 /// What goes by while hours do.
@@ -76,6 +83,18 @@ pub enum Scene {
     Claws,
     /// The gauge comes on, a bar at a time.
     Gauge { bar: u8 },
+    /// The great job, down where the roof is; and as it comes down.
+    Deep,
+    Roof,
+    /// A place on him: what is gone, or what is there now.
+    Shows { slot: Slot },
+    /// Something cheap for an empty place, or nothing.
+    Stand,
+    /// The man who buys.
+    Buyer,
+    /// The bench at home, and one place on him.
+    Bench,
+    Straps { slot: Slot },
     /// The night's number, and in wrath or exhausted what to do with the whole of it.
     Dusk,
     Sorry,
@@ -128,6 +147,7 @@ pub enum Spot {
     Bed,
     Face,
     Crate,
+    Bench,
 }
 
 /// A button on the screen.
@@ -148,7 +168,7 @@ pub struct Button {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Board {
     pub name: &'static str,
-    pub tells: Vec<&'static str>,
+    pub tells: Vec<String>,
     pub buttons: Vec<Button>,
 }
 
@@ -171,7 +191,7 @@ impl World {
         self.pick = self.board().map_or(0, |board| board.buttons.iter().position(|button| button.shut.is_none()).unwrap_or(0) as u8);
     }
 
-    fn cards(&mut self, card: Card) {
+    pub fn cards(&mut self, card: Card) {
         self.enters(Scene::Card(card));
     }
 
@@ -203,7 +223,7 @@ impl World {
     pub fn board(&self) -> Option<Board> {
         let plain = |name: &'static str, tells: &[&'static str], buttons: &[(&str, &str)]| Board {
             name,
-            tells: tells.to_vec(),
+            tells: tells.iter().map(|line| line.to_string()).collect(),
             buttons: buttons.iter().map(|(words, note)| Button { words: (*words).into(), note: (*note).into(), ..Button::default() }).collect(),
         };
         match self.scene {
@@ -219,7 +239,7 @@ impl World {
             Scene::Tired => Some(plain("Exhausted", &words::TIRED, &words::TIRED_BUTTONS)),
             Scene::Pick => Some(Board {
                 name: "What he leaves behind",
-                tells: vec!["One thing stays for the next man."],
+                tells: vec!["One thing stays for the next man.".into()],
                 buttons: (self.offers.iter())
                     .map(|&up| {
                         let (name, does) = words::upgrade(up);
@@ -237,7 +257,7 @@ impl World {
                     .collect();
                 let without = if self.run.hooked(r) { "You'll feel it tomorrow." } else { "" };
                 buttons.push(Button { words: "Not tonight".into(), note: without.into(), ..Button::default() });
-                let tells = words::habit(self.run.habit, r.vices.hooked).into_iter().filter(|line| !line.is_empty()).collect();
+                let tells = words::habit(self.run.habit, r.vices.hooked).into_iter().filter(|line| !line.is_empty()).map(String::from).collect();
                 Some(Board { name: words::CRATE, tells, buttons })
             }
             Scene::Case => {
@@ -249,9 +269,9 @@ impl World {
                     let note = if fight.is_empty() { words::cover(&o).to_string() } else { format!("{} {fight}", words::cover(&o)) };
                     Button { words: said.button.into(), note, shut: o.shut.map(words::shut), shown: Some(self.as_felt(o)), takes: None }
                 };
-                Some(Board { name: case.name, tells: case.tells.to_vec(), buttons: self.options().into_iter().map(button).collect() })
+                Some(Board { name: case.name, tells: case.tells.iter().map(|line| line.to_string()).collect(), buttons: self.options().into_iter().map(button).collect() })
             }
-            _ => None,
+            _ => self.flesh_board(),
         }
     }
 
@@ -319,6 +339,8 @@ impl World {
             return Some((Spot::Case, format!("{{use}} {}", case.name)));
         }
         let hours = |n: i32| if n == 1 { "1 hour".to_string() } else { format!("{n} hours") };
+        // What he digs in an hour is not always one of them.
+        let more = |far: f32| hours((far / run.an_hour_digs(r)).ceil() as i32);
         let first = "First, tonight's trouble. It won't wait.";
         let line = |spot: Spot, open: bool, can: String, cannot: &str| Some((spot, if self.case_on { first.to_string() } else if open { can } else { cannot.to_string() }));
         match self.man.place {
@@ -342,9 +364,12 @@ impl World {
                 if by(CRATE, 1.05) && self.man.at.distance(CRATE) < self.man.at.distance(den::CHAIR) {
                     return line(Spot::Crate, run.can_have(), "{use} Something to help: one a night".into(), "One a night. You've had yours.");
                 }
+                if by(BENCH, 1.05) && self.man.at.distance(BENCH) < self.man.at.distance(den::CHAIR) {
+                    return Some((Spot::Bench, "{use} The bench: what you strap on".into()));
+                }
                 if by(den::CHAIR, 1.05) {
                     let why = if run.blind > 0 { "The screens are dark." } else if run.watched { "You have seen what there is to see tonight." } else if run.due().is_none() { "Nothing on the screens has come of anything yet." } else { "The night is over." };
-                    return line(Spot::Chair, run.can_watch(), "{use} Watch the cameras: 1 hour. See what came of an earlier night.".into(), why);
+                    return line(Spot::Chair, run.can_watch(), if run.watch_hours() == 0 { "{use} Watch the cameras, with the eye they gave you: no time. See what came of an earlier night.".into() } else { "{use} Watch the cameras: 1 hour. See what came of an earlier night.".into() }, why);
                 }
                 if by(STOOL, 1.0) {
                     let n = run.home_hours(r);
@@ -362,7 +387,7 @@ impl World {
                 }
                 let face = self.man.at.y > self.dug() - if run.way_up(r) { 1.1 } else { 1.9 } && self.man.at.y > -1.2 && self.man.at.x.abs() < 1.3;
                 if face {
-                    let to = if run.dug < r.way_up { format!("{} more to the end of the street", hours(r.way_up - run.dug)) } else { format!("{} more to the wall of the Works", hours(r.wall - run.dug)) };
+                    let to = if run.dug < r.way_up { format!("{} more to the end of the street", more(r.way_up - run.dug)) } else { format!("{} more to the wall of the Works", more(r.wall - run.dug)) };
                     let why = if run.crippled { "You can't dig with these wounds." } else if run.dug >= r.wall { "This is their wall. It ends here, for now." } else { "The night is over." };
                     return line(Spot::Face, run.can_dig(r), format!("{{use}} Dig: 1 hour, +{} fatigue. {to}", r.work), why);
                 }
@@ -410,6 +435,7 @@ impl World {
     /// He wakes in the den as it gets dark. This is where a save begins.
     fn begins_night(&mut self) {
         self.kept.opened = true;
+        self.kept.eyes = self.rng.index(3) as i32;
         self.kept.run = Some(self.run.clone());
         self.saved = self.kept.clone();
         self.wakes();
@@ -436,17 +462,28 @@ impl World {
 
     fn night(&mut self, sorry: bool) {
         let (was_in, dug) = (self.run.wrath > 0, self.run.dug);
-        self.run.begins(&self.tuning.rules, sorry);
+        self.run.begins(&self.tuning.rules, sorry, self.kept.eyes);
         if let Some(end) = self.run.end {
             return self.ends(end);
         }
         self.helped = self.run.dug > dug;
-        if sorry {
-            self.back = was_in && self.run.wrath == 0;
+        self.back = sorry && was_in && self.run.wrath == 0;
+        self.amends = sorry;
+        self.evening_begins();
+    }
+
+    /// What came for him in the evening is over, and here is the night.
+    pub fn night_goes_on(&mut self) {
+        if std::mem::take(&mut self.amends) {
             self.man.put(Place::Street, north(5.05, -4.55), -0.2);
             self.folk = vec![street::stands(Who::Woman, north(5.6, -6.1), 2.6, Way::Plain), street::stands(Who::Docker, north(4.2, -5.9), 0.3, Way::Waits)];
             self.man.begins(Doing::Digs);
             return self.enters(Scene::Passes(Passes::Amends));
+        }
+        if self.run.hurt_at == self.run.night {
+            // The great job was the whole of it.
+            self.man.put(Place::Den, north(0.05, 3.05), 0.6);
+            return self.enters(Scene::Free);
         }
         if self.run.exhausted {
             return self.enters(Scene::Tired);
@@ -458,6 +495,18 @@ impl World {
         self.case_on = true;
         self.stages_case();
         self.enters(Scene::Dusk);
+        if self.run.haunted {
+            self.says("", words::HAUNTED);
+        }
+        if self.run.landed {
+            self.says("", words::LANDED);
+        }
+        if self.run.anger >= self.tuning.rules.numb_at && self.run.wrath == 0 && self.first("numb") {
+            self.says("", words::NUMB);
+        }
+        if self.run.eyes != 1 && self.run.night >= self.tuning.rules.eyes_from {
+            self.says("", words::EYES[usize::from(self.run.eyes > 1)]);
+        }
         if std::mem::take(&mut self.back) && self.first("back") {
             self.says("Radio", words::RADIO_BACK);
         } else if self.run.night == 1 && self.kept.falls > 0 {
@@ -480,7 +529,7 @@ impl World {
         }
     }
 
-    fn ends(&mut self, end: End) {
+    pub fn ends(&mut self, end: End) {
         self.enters(Scene::Falls { end });
         if end == End::Dead {
             self.man.begins(Doing::Down);
@@ -552,6 +601,7 @@ impl World {
                     self.enters(Scene::Free);
                 }
             }
+            Scene::Deep | Scene::Roof | Scene::Shows { .. } | Scene::Stand | Scene::Buyer | Scene::Bench | Scene::Straps { .. } => self.flesh_steps(input, &pressed, events),
             Scene::Sorry => {
                 if let Some(which) = self.board_steps(input, &pressed, events) {
                     self.night(which == 0);
@@ -625,6 +675,7 @@ impl World {
         match self.scene {
             Scene::Card(_) => 1.0,
             Scene::Sleeps | Scene::Falls { .. } => 1.0,
+            Scene::Roof if self.since > 0.35 => 1.0,
             _ => 0.0,
         }
     }
@@ -692,6 +743,8 @@ impl World {
                 self.enters(Scene::Pick);
             }
             Card::Next => self.begins_run(),
+            Card::Great => self.begins_deep(),
+            Card::Under | Card::Doctor => self.after_dark(card),
         }
     }
 
@@ -734,6 +787,9 @@ impl World {
                 own(&words::end(end, self.last.as_deref(), self.run.dug >= r.wall, self.run.way_up(r)))
             }
             Card::Next => own(words::NEXT),
+            Card::Great => own(words::GREAT),
+            Card::Under => own(if self.run.empty.is_some() { words::UNDER_NOTHING } else { words::UNDER_ROCK }),
+            Card::Doctor => own(words::DOCTOR),
         }
     }
 
@@ -770,6 +826,7 @@ impl World {
             self.goes_round(dug);
             if self.man.place == Place::Den {
                 self.man.gives_way(CRATE, dug);
+                self.man.gives_way(BENCH, dug);
             }
             self.clicks(events);
         }
@@ -816,6 +873,11 @@ impl World {
                 self.enters(Scene::Crate);
                 // Going without is a button too, and the one he is at first.
                 self.pick = 4;
+                events.push(Event::Moved);
+            }
+            Spot::Bench => {
+                self.sayings.clear();
+                self.enters(Scene::Bench);
                 events.push(Event::Moved);
             }
             Spot::Bed => {
@@ -889,16 +951,17 @@ impl World {
                 }
             }
             Passes::Digs => {
-                let from = body().digs_from() / crate::place::M;
+                let from = self.man.body().digs_from() / crate::place::M;
                 self.man.at += (vec2(0.0, self.dug() - from) - self.man.at) * 0.15;
                 self.man.turns(std::f32::consts::FRAC_PI_2);
-                if body().goes_in(self.man.time, DT).is_some() {
+                if self.man.body().goes_in(self.man.time, DT).is_some() {
                     events.push(Event::Digs);
                 }
                 if self.since > 3.3 {
+                    let was = self.run.dug;
                     self.run.digs(&r);
                     self.man.begins(Doing::Walks);
-                    if self.run.dug == r.way_up {
+                    if was < r.way_up && self.run.dug >= r.way_up {
                         self.says("", "Your claws go through into rain. The tunnel comes up at the far end of the street.");
                     } else if self.run.dug >= r.wall {
                         self.says("", "Your claws meet iron. This is the wall of the Works, and there are machines behind it.");
@@ -927,8 +990,8 @@ impl World {
     fn chooses(&mut self, which: usize, events: &mut Vec<Event>) {
         let options = self.options();
         let Some(o) = options.get(which) else { return };
-        let roll = self.rng.f32();
-        let blows = self.run.chooses(&self.tuning.rules, o, roll);
+        let rng = &mut self.rng;
+        let blows = self.run.chooses(&self.tuning.rules, o, || rng.f32());
         self.last = Some(o.id.clone());
         self.case_on = false;
         if o.id == "cams" {
@@ -965,7 +1028,15 @@ impl World {
         let at = vec2(-1.0, y);
         self.man.put(Place::Street, at, 0.0);
         self.man.begins(Doing::Guards);
-        self.brawl = Some(Brawl::new(at, 0.0, self.run.exhausted, self.run.wrath > 0));
+        let mut brawl = Brawl::new(at, 0.0, self.run.exhausted, self.run.wrath > 0);
+        // Steel hits harder, and with one arm he takes less.
+        if self.run.wears(Gear::Claws) || self.run.parts.contains(&Slot::Hand) {
+            brawl.his -= 1;
+        }
+        if self.run.lack(Slot::Hand) == 1.0 {
+            brawl.mine = (brawl.mine - 1).max(1);
+        }
+        self.brawl = Some(brawl);
         self.folk = self.about().into_iter().filter(|one| one.at.distance(at) > 3.4).collect();
         events.push(Event::Drums);
         self.enters(Scene::Fight);
@@ -974,7 +1045,7 @@ impl World {
     fn fight_steps(&mut self, input: &Input, pressed: &Input, events: &mut Vec<Event>) {
         let Some(brawl) = &mut self.brawl else { return };
         let man = &mut self.man;
-        let own = body();
+        let own = man.body();
         let ends = match man.doing {
             Doing::Swipes { side } => own.swipe(side.into()).ends,
             Doing::Shoves => own.shove().ends,
@@ -1003,7 +1074,7 @@ impl World {
             }
         }
         let was = brawl.does;
-        let hit = brawl.steps(&mut man.doing, &mut man.time, man.at, &mut self.rng);
+        let hit = brawl.steps(&own, &mut man.doing, &mut man.time, man.at, &mut self.rng);
         if brawl.does != was && brawl.does == crate::brawl::His::Winds {
             events.push(Event::Winds);
         }
@@ -1057,7 +1128,7 @@ impl World {
         // He gets to a chair, sits back, and gets up again.
         if let Doing::Sits { up } = self.man.doing {
             let (seat, faces) = if self.scene == Scene::Passes(Passes::Home) || self.man.at.x > 0.5 { (STOOL, 0.0) } else { (den::CHAIR, NORTH) };
-            let own = body();
+            let own = self.man.body();
             let back = own.seat_behind(crate::man::SEAT * crate::place::CM) / crate::place::M;
             let at = seat + Vec2::from_angle(faces) * back;
             self.man.at += (at - self.man.at) * 0.16;
@@ -1086,10 +1157,11 @@ impl World {
         let stood = [0, 1].map(|side| self.man.person.stands_on(side));
         if self.man.doing == Doing::Down {
             let ground = self.man.place.floor(self.man.at) * crate::place::M;
-            lies(&mut self.man.person, &body().build, Vec2::from_angle(self.man.faces) * -1.1, ground);
+            lies(&mut self.man.person, &crate::man::body().build, Vec2::from_angle(self.man.faces) * -1.1, ground);
             return;
         }
         let dug = self.dug();
+        self.man.is_made(&self.run);
         self.man.is_held(dug, hurt, self.tick);
         for (side, stood) in stood.into_iter().enumerate() {
             if !stood && self.man.person.stands_on(side) && self.man.vel.length() > 0.2 {

@@ -9,9 +9,10 @@ use engine::prelude::*;
 use mole::brawl::His;
 use mole::man::{Doing, wrapped};
 use mole::calls::AT_PHONES;
+use mole::flesh::BENCH;
 use mole::night::{BED, CRATE, Card, GIN, STOOL, Scene, Spot};
 use mole::place::{BY_HATCH, LADDER, Place};
-use mole::rules::{Bar, Tone, Vice};
+use mole::rules::{Bar, Gear, Slot, Tone, Vice};
 use mole::{BLOCK, SHOVE, SWIPE, USE, World, den};
 
 /// How one plays.
@@ -95,6 +96,20 @@ pub fn way(place: Place, from: Vec2, to: Vec2, near: f32, dug: f32, folk: &[Vec2
     None
 }
 
+/// Which button of a place at the bench he would press: the first thing for one that has
+/// nothing on it, or the doctor's, for one who has the scrap and has let the last settle.
+fn wears(world: &World, slot: Slot) -> Option<usize> {
+    let (r, run) = (&world.tuning.rules, &world.run);
+    let gears: Vec<Gear> = Gear::ALL.into_iter().filter(|gear| gear.slot() == slot).collect();
+    if run.can_fit(r, slot) && run.settling == 0 {
+        return Some(gears.len());
+    }
+    if run.on.iter().any(|gear| gear.slot() == slot) {
+        return None;
+    }
+    gears.iter().position(|&gear| run.can_strap(r, gear))
+}
+
 impl Player {
     pub fn new(kind: Kind, seed: u64) -> Player {
         Player { kind, pulls: seed.is_multiple_of(2), reads: 0.0, rng: Rng::new(seed), path: Vec::new(), to: None, rests: 0, wants: None, was: None, night: (0, 0), done: Vec::new(), stuck: 0 }
@@ -103,7 +118,8 @@ impl Player {
     /// What is held on the next step.
     pub fn input(&mut self, world: &World) -> Input {
         let mut input = Input::NONE;
-        if self.was != Some(world.scene) {
+        // A board that comes up again after a press is a new one.
+        if self.was != Some(world.scene) || world.since < 0.05 {
             self.was = Some(world.scene);
             (self.wants, self.to, self.rests) = (None, None, 3);
         }
@@ -131,8 +147,8 @@ impl Player {
                 }
                 None => {}
             },
-            Scene::Rocks => hold(&mut input, USE),
-            Scene::Case | Scene::Calls | Scene::Crate | Scene::Claws | Scene::Sorry | Scene::Tired | Scene::Pick => self.presses(world, &mut input),
+            Scene::Rocks | Scene::Deep => hold(&mut input, USE),
+            Scene::Case | Scene::Stand | Scene::Buyer | Scene::Bench | Scene::Straps { .. } | Scene::Calls | Scene::Crate | Scene::Claws | Scene::Sorry | Scene::Tired | Scene::Pick => self.presses(world, &mut input),
             Scene::Free => self.walks(world, taps, &mut input),
             Scene::Fight => self.fights(world, &mut input),
             _ if taps && world.since > self.reads.max(0.9) => hold(&mut input, USE),
@@ -156,7 +172,7 @@ impl Player {
         if self.to != Some(to) || self.stuck > 90 {
             self.to = Some(to);
             self.stuck = 0;
-            let folk: Vec<Vec2> = if man.place == Place::Street { world.folk.iter().map(|one| one.at).collect() } else { vec![CRATE] };
+            let folk: Vec<Vec2> = if man.place == Place::Street { world.folk.iter().map(|one| one.at).collect() } else { vec![CRATE, BENCH] };
             self.path = way(man.place, man.place.nearest(man.at, world.dug()), to, near, world.dug(), &folk).unwrap_or_else(|| panic!("no way to {to:?} from {:?} {:?}", man.place, man.at));
             self.rests = 2;
         }
@@ -206,6 +222,15 @@ impl Player {
                 let wants = match self.kind {
                     _ if world.scene == Scene::Calls => usize::from(!self.pulls),
                     Kind::Cruel if world.scene == Scene::Sorry => *open.last().expect("one is open"),
+                    // Goes without at first, and sells only when he is that kind of man.
+                    Kind::Any if matches!(world.scene, Scene::Stand | Scene::Buyer) => open[self.rng.index(open.len())],
+                    Kind::Gentle if world.scene == Scene::Buyer => *open.last().expect("one is open"),
+                    // A place he can put something on, that, and back again.
+                    _ if world.scene == Scene::Bench => Slot::ALL.into_iter().position(|slot| wears(world, slot).is_some()).unwrap_or(4),
+                    _ if matches!(world.scene, Scene::Straps { .. }) => {
+                        let Scene::Straps { slot } = world.scene else { unreachable!() };
+                        wears(world, slot).unwrap_or(board.buttons.len() - 1)
+                    }
                     Kind::Any if world.scene == Scene::Pick => open[self.rng.index(open.len())],
                     Kind::Any if world.scene == Scene::Crate => self.rng.index(4),
                     // What helps the highest bar.
@@ -262,6 +287,9 @@ impl Player {
                 }
                 if run.hours >= run.home_hours(r) && not(Spot::Stove) && (run.anger > 12 || run.gloom > 12) {
                     likes.push((Place::Den, STOOL, 0.85, Spot::Stove));
+                }
+                if not(Spot::Bench) && Slot::ALL.into_iter().any(|slot| wears(world, slot).is_some()) {
+                    likes.push((Place::Den, BENCH, 0.95, Spot::Bench));
                 }
                 if run.can_have() && not(Spot::Crate) && has {
                     likes.push((Place::Den, CRATE, 0.9, Spot::Crate));

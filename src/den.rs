@@ -23,6 +23,7 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
     stand(d, "chair", CHAIR.at_height(0.0), 0.0);
     stand(d, "stool", STOOL.at_height(0.0), 0.0);
     crate::calls::phones(d, world);
+    crate::flesh::draw(d, world);
     if world.scene == Scene::Caught {
         for one in &world.folk {
             crate::draw::someone(d, one, 0.0);
@@ -57,7 +58,7 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
     let r = &world.tuning.rules;
     if world.run.way_up(r) {
         // The way up at the end of the street, half way down the tunnel's side.
-        let foot = vec2(-1.05, r.way_up as f32 - 0.6);
+        let foot = vec2(-1.05, r.way_up - 0.6);
         for side in [-0.2, 0.2] {
             d.block(vec3(foot.x, foot.y + side, 1.2) * M, vec3(0.06, 0.06, 2.4) * M, Color::rgb(58, 48, 37)).no_shadow();
         }
@@ -65,16 +66,6 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
             d.block(vec3(foot.x, foot.y, 0.3 + k as f32 * 0.32) * M, vec3(0.05, 0.4, 0.05) * M, Color::rgb(66, 55, 42)).no_shadow();
         }
         d.lamp(vec3(foot.x + 0.4, foot.y, 1.9) * M, 2.8 * M, Color::rgb(110, 170, 200)).strength(3.0);
-    }
-    let tape = world.case().is_some_and(|case| case.id == "tape");
-    if tape {
-        // A reel on the desk, under the lamp of the screens.
-        let at = vec3(-0.62, -5.2, 0.86);
-        d.block(at * M, vec3(0.34, 0.26, 0.05) * M, Color::rgb(70, 66, 54));
-        for side in [-0.08, 0.08] {
-            d.block((at + vec3(side, 0.0, 0.04)) * M, vec3(0.13, 0.13, 0.03) * M, Color::rgb(24, 24, 24));
-        }
-        d.lamp((at + vec3(0.0, 0.2, 0.5)) * M, 1.6 * M, Color::rgb(250, 190, 104)).strength(2.4);
     }
     // Earth flies as his claws go in.
     if world.scene == Scene::Passes(Passes::Digs) {

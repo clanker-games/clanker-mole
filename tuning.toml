@@ -45,14 +45,14 @@ sus_full = 20
 sus_quiet = 6
 sus_cameras = 12
 sus_door = 18
-sus_kind = 11
-sus_cold = 2
-sus_harsh = -4
+sus_kind = 8
+sus_cold = 5
+sus_harsh = -3
 sus_amends = 2
 # Every third night one of two rules gets a step harder, by turns.
 heat_every = 3
 watch_by = 3
-dear_by = 3
+dear_by = 4
 # An evening among them, and one by the stove.
 among_hours = 2
 among = 6
@@ -61,7 +61,7 @@ home_hours = 2
 home_calm = 2
 home_gloom = 2
 # Anger a night brings by itself.
-grind = 2
+grind = 3
 # How many moves in a row shift the next, by how much, and what a cost never goes below.
 streak = 2
 streak_by = 3
@@ -78,14 +78,16 @@ bright = 6
 mood = 2
 heal = 2
 heals_at = 14
-# The hours of digging to the second way up, and to the wall of the Works, where this ends.
-way_up = 5
-wall = 13
+# The hours of digging to the second way up, to the doctor below the wall of the Works, and
+# to where this ends.
+way_up = 5.0
+doctor = 13.0
+wall = 13.0
 travel = 1
 find = 2
 # What a full bar turns into, and when it turns back.
-wrath_nights = 4
-wrath_ends = 7
+wrath_nights = 3
+wrath_ends = 6
 amends = 6
 amends_wounds = 6
 amends_fatigue = 6
@@ -108,21 +110,36 @@ hurts = 6
 # What is left of the chance that it goes badly, for one who watches.
 watched = 0.4
 blind = 3
+# Whether some nights nobody watches the street and on others everybody does: then what a
+# choice does to suspicion counts for nothing, or twice, from this night on, and never for
+# more than this.
+eyes = true
+eyes_from = 3
+sus_most = 18
+# Whether it weighs on him: after so many choices without a kind one, this much gloom a night.
+haunt = true
+haunts = 4
+haunt_after = 5
+# From this anger on he is numb: the share of the gloom and fatigue of a cruel choice that he
+# feels, while the rest waits until he is calmer, and the share of its calm that a kind one keeps.
+numb_at = 16
+numb = 0.5
+numb_calm = 0.5
 
 # What helps now and costs later: a cigarette, a drink, coffee, live worms. One a night, at
 # home, after the case, and one habit for all four.
 [rules.vices]
 # What each takes off anger, gloom, fatigue and wounds, and how much less that is with each
 # step of habit: never less than 1.
-give = [3, 3, 6, 6]
+give = [2, 3, 6, 6]
 dull = 1
 # The nights without for the habit to go down a step.
-fade = 3
+fade = 4
 # From this habit on he needs it. A night without puts `crave` on the bar that the last one
 # helped, every evening adds `toll` gloom, and a cigarette costs `cough` wounds.
-hooked = 3
+hooked = 2
 crave = 3
-toll = 2
+toll = 6
 cough = 1
 # The wounds that don't heal the day after a cigarette, the fatigue of the night after a
 # drink, and what comes back the night after coffee.
@@ -132,6 +149,59 @@ coffee_back = 4
 # Somebody may see him at the worms, and they make for a longer night.
 worms_sus = 2
 worms_hours = 1
+
+# His body: four places, each with one thing strapped on, one bionic, or nothing.
+[rules.gear]
+# What he straps on, for this much scrap. Claws: better in a fight, a fourth hour of digging
+# for three, and a kind one is remembered. Gloves: less anger from a cruel choice. The lens:
+# half as often badly, what he watches. The vest: more from a day's sleep. Braces: the first
+# hours of digging tire less. Soles: nobody hears him on a cold job.
+price = 2
+claws = 0.3
+claws_sus = 1
+gloves = 1
+lens = 0.5
+vest = 2
+braces = 1
+brace_hours = 3
+soles = 2
+# A bionic: what it costs at the doctor's, what it takes off anger and suspicion, the gloom that
+# never goes again, how it tires him, and the nights until it has settled. One before that is
+# rejected.
+part_price = 3
+part_calm = 6
+part_sus = 8
+part_floor = 3
+part_tires = 6
+settle = 5
+reject_wounds = 12
+reject_anger = 8
+# The hand digs this many times as fast and wins more fights, the legs outrun some, and the
+# heart sleeps better.
+drill = 3.0
+win = 0.25
+flee = 0.5
+sleep = 6
+# The accident, once a run: from this night on, its wounds and how far they can go, and the
+# digging that was done.
+hurt_from = 3
+hurt = 8
+hurt_most = 20
+main_hours = 5
+# What stands in: its scrap, the fatigue of a night with it, and who hears a peg leg. After
+# this many nights the Works fits a bionic, asked or not. With nothing a night is shorter.
+stand = 1
+stand_tired = 1
+peg_heard = 1
+patience = 3
+forced_gloom = 2
+bare_hour = 1
+# The buyer, once a run from this night on, when three things stand high: the wounds, the scrap,
+# and what he takes off the worst and then the next.
+buyer_from = 3
+sale_wounds = 2
+sale = 4
+eases = [12, 8]
 
 # The cases, one a night in this order. `later` is in how many nights it shows what came
 # of it, `bad` the chance that it went badly, and `badly` and `well` its anger and gloom.
@@ -155,7 +225,7 @@ choices = [
 id = "ward"
 choices = [
     { id = "cams", tone = "kind", hours = 1, anger = -4, fatigue = 2, later = 2, bad = 0.2, badly = [2, 2], well = [-2, -4] },
-    { id = "tram", tone = "cold", hours = 1, anger = 4, gloom = 2, risk = 0.1, later = 1, bad = 0.5, badly = [2, 4], well = [0, 0] },
+    { id = "shelter", tone = "cold", hours = 1, anger = 4, gloom = 2, risk = 0.1, later = 1, bad = 0.5, badly = [2, 4], well = [0, 0] },
     { id = "cut", tone = "harsh", hours = 0, anger = 6, gloom = 4, scrap = 2, later = 1, bad = 0.5, badly = [4, 6], well = [0, 0] },
 ]
 
@@ -173,14 +243,6 @@ choices = [
     { id = "dig", tone = "kind", hours = 3, anger = -6, wounds = 2, fatigue = 6, gloom = -2, later = 3, bad = 0.4, badly = [4, 4], well = [-2, -4] },
     { id = "tip", tone = "cold", hours = 1, anger = 2, gloom = 2, later = 1, bad = 0.5, badly = [4, 4], well = [0, -2] },
     { id = "seal", tone = "harsh", hours = 1, anger = 8, fatigue = 2, gloom = 6, scrap = 2, later = 2, bad = 0.6, badly = [2, 4], well = [0, 0] },
-]
-
-[[cases]]
-id = "tape"
-choices = [
-    { id = "play", tone = "cold", hours = 1, anger = 2, gloom = 2, scrap = 1, later = 2, bad = 0.5, badly = [2, 4], well = [-2, -2] },
-    { id = "sell", tone = "harsh", hours = 1, anger = 6, scrap = 4, risk = 0.2, later = 4, bad = 0.6, badly = [4, 4], well = [0, 0] },
-    { id = "wipe", tone = "cold", hours = 0, anger = 2, fatigue = 2, gloom = 4, later = 3, bad = 0.4, badly = [2, 4], well = [0, -2] },
 ]
 
 [[cases]]

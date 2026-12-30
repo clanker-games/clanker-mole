@@ -144,7 +144,7 @@ def read_lodger():
         w=l.split()
         if len(w)==3 and w[2][0]=='#': pal[w[0]]=[int(w[2][i:i+2],16) for i in (1,3,5)]
     out=[]
-    for l in open(os.path.join(HERE,'lodger.mesh')):
+    for l in [*open(os.path.join(HERE,'lodger.mesh')),*open(os.path.join(HERE,'lodger_parts.mesh'))]:
         w=l.split()
         if not w or w[0]=='#': continue
         if w[0]=='solid': out.append((w[1],{},[]))
@@ -153,7 +153,7 @@ def read_lodger():
             c=np.array([pal[w[4]]],float)
             if 'nudge' in w: i=w.index('nudge');h,s,L=hsl(c);c=rgb(h+int(w[i+1]),s,np.clip(L+int(w[i+2])/100,0,1))
             # The game's lamps are stronger than those he was painted under.
-            n=out[-1][0];k=np.array([1,1,1]) if 'shine' in w else np.array([.86,.84,.84]) if any(q in n for q in ('head','hand','gauge')) else np.array([.6,.64,.68])
+            n=out[-1][0];k=np.array([1,1,1]) if 'shine' in w else np.array([.86,.84,.84]) if any(q in n for q in ('head','hand','gauge')) or n.startswith('part_') and not any(q in n for q in ('tail','empty')) else np.array([.6,.64,.68])
             out[-1][2].append((w[1],w[2],w[3],np.round(c[0]*k),'shine' in w))
     return out
 if __name__=='__main__': run()

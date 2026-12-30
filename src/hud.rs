@@ -7,7 +7,7 @@ use engine::prelude::*;
 use crate::letters::{CARD, HUGE, Hand, SAID, SMALL, TITLE};
 use crate::night::{Board, Button, Card, LETTERS, Passes, Scene};
 use crate::place::M;
-use crate::rules::{Bar, End, Tone};
+use crate::rules::{Bar, End, Slot, Tone};
 use crate::place::Place;
 use crate::{Bars, CANVAS_SIZE, Costs, World, words};
 
@@ -51,6 +51,15 @@ fn tired(d: &mut DrawList, fatigue: f32) {
         d.rect(Rect::new(0.0, H - y, W, y), dark);
         d.rect(Rect::new(0.0, y, x, H - 2.0 * y), dark);
         d.rect(Rect::new(W - x, y, x, H - 2.0 * y), dark);
+    }
+}
+
+/// Half of what he had with two eyes is dark, or a part of it with something in the hole.
+fn one_eye(d: &mut DrawList, lack: f32) {
+    let wide = 214.0 * lack;
+    for step in 0..6 {
+        let x = wide * (1.0 - step as f32 * 0.13);
+        d.polygon(&[vec2(0.0, 0.0), vec2(x + 26.0 * lack, 0.0), vec2(x, H * 0.5), vec2(x + 26.0 * lack, H), vec2(0.0, H)], Color::rgba(3, 3, 4, 104));
     }
 }
 
@@ -200,7 +209,7 @@ fn board(d: &mut DrawList, world: &World, board: &Board) {
     let wide = if world.scene == Scene::Pick { 330.0 } else { 318.0 };
     let x = W - wide - 12.0;
     let inner = wide - 20.0;
-    let small = matches!(world.scene, Scene::Case | Scene::Crate);
+    let small = matches!(world.scene, Scene::Case | Scene::Crate | Scene::Buyer | Scene::Stand | Scene::Bench | Scene::Straps { .. });
     // How high it all is, so it stands in the middle.
     let words_of = |button: &Button| SAID.wrap(&button.words, inner);
     let high = |button: &Button| {
@@ -443,6 +452,9 @@ pub fn draw(d: &mut DrawList, world: &World) {
         tube(d, world.tick, label);
     } else {
         tired(d, mood.fatigue);
+        if world.kept.opened && !matches!(world.scene, Scene::Deep | Scene::Roof | Scene::Buyer) {
+            one_eye(d, world.run.lack(Slot::Eye));
+        }
     }
     if world.dark > 0.0 {
         d.rect(Rect::new(0.0, 0.0, W, H), Color::rgba(3, 4, 4, (world.dark * 255.0) as u8));
@@ -457,7 +469,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
         }
         spends = o.hours;
     }
-    let plays = world.kept.opened && !matches!(world.scene, Scene::Claws | Scene::Gauge { .. } | Scene::Falls { .. } | Scene::Pick);
+    let plays = world.kept.opened && !matches!(world.scene, Scene::Claws | Scene::Gauge { .. } | Scene::Falls { .. } | Scene::Pick | Scene::Deep | Scene::Roof | Scene::Shows { .. });
     if plays && !world.on_tube() {
         if world.tuning.bars == Bars::Always || world.man.place == Place::Den {
             gauge(d, world, foot, 4, turns);
@@ -478,6 +490,27 @@ pub fn draw(d: &mut DrawList, world: &World) {
             let text = Bar::ALL.get(usize::from(bar)).map_or(words::GAUGE_LAST, |&bar| words::bar(bar).1);
             saying(d, "The gauge", text, 282.0);
             middle(d, &SMALL, H - 16.0, "{use} Go on", DIM, "hud");
+        }
+        Scene::Deep => {
+            task(d, if world.deep < 1.0 { "The great job. Five hours." } else { world.deep_line() });
+            prompt(d, "Hold {use} to dig", world.deep / 5.0);
+        }
+        Scene::Shows { slot } => {
+            let (head, loss, text) = world.shown_words(slot);
+            let share = ((world.since - 0.35) * 1.6).clamp(0.0, 1.0);
+            let color = if loss { WORSE } else { AMBER };
+            if share > 0.0 {
+                let (hand, y) = if loss { (&HUGE, 26.0) } else { (&TITLE, 30.0) };
+                let x = (W - hand.wide(head)) / 2.0;
+                d.round_rect(Rect::new(x - 12.0, y - 9.0, hand.wide(head) + 24.0, if loss { 38.0 } else { 27.0 }), 3.0, faded(BACK, share));
+                hand.print(d, vec2(x, y), head, faded(color, share), "hud");
+            }
+            if world.since > 1.0 {
+                saying(d, "", &text, 336.0);
+            }
+            if world.since > 1.3 {
+                middle(d, &SMALL, H - 14.0, "{use} Go on", DIM, "hud");
+            }
         }
         Scene::Dusk => {
             let share = (world.since * 2.0).min((2.6 - world.since) * 2.0).clamp(0.0, 1.0);

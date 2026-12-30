@@ -401,6 +401,37 @@ hold = 0.25
 decay = 0.08
 level = 0.25
 
+# A prop that takes more than it can.
+[creak]
+energy = -27
+[[creak.layer]]
+preset = "crack"
+pitch = 0.62
+level = 0.7
+[[creak.layer]]
+kind = "noise"
+filter = "band"
+hz = 340
+at = 0.05
+hold = 0.3
+decay = 0.22
+level = 0.5
+
+# A buckle, and leather through it.
+[straps]
+energy = -31
+[[straps.layer]]
+preset = "knock"
+pitch = 2.1
+[[straps.layer]]
+kind = "noise"
+filter = "band"
+hz = 1500
+at = 0.09
+hold = 0.14
+decay = 0.08
+level = 0.4
+
 [crash]
 energy = -26
 [[crash.layer]]

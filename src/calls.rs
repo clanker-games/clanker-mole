@@ -5,7 +5,7 @@ use engine::prelude::*;
 
 use crate::brawl::Brawl;
 use crate::folk::{Someone, Way, Who};
-use crate::man::{Doing, body};
+use crate::man::Doing;
 use crate::night::{CRATE, Card, Scene};
 use crate::place::{M, Place, north};
 use crate::{Event, USE, World, street, words};
@@ -171,7 +171,7 @@ impl World {
             self.man.turns(NORTH);
             if digs {
                 self.hauled = (self.hauled + DT / 2.6).min(3.0);
-                if body().goes_in(self.man.time, DT).is_some() {
+                if self.man.body().goes_in(self.man.time, DT).is_some() {
                     events.push(Event::Digs);
                 }
             }

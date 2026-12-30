@@ -105,10 +105,16 @@ impl World {
                 one.steps(Place::Street, (looks || greets).then_some(eyes), self.tick);
             }
         }
+        let watched = self.watched();
         for (k, turn) in self.cameras.iter_mut().enumerate() {
+            if watched == 0 {
+                // They hang as they were left.
+                continue;
+            }
             let (at, out) = CAMERAS[k];
             // They sweep the street, until they have someone to follow.
-            let follows = wonder >= 2 && self.man.place == Place::Street;
+            // On a night when nobody is at the screens they do not, and on another they all do.
+            let follows = (wonder >= 2 || watched > 1) && watched > 0 && self.man.place == Place::Street;
             let to = if follows { (self.man.at - at.ground()).angle() } else { out + trig::sin((self.tick % 1200) as f32 / 1200.0 * std::f32::consts::TAU + k as f32) * 0.95 };
             let by = wrapped(to - *turn).clamp(-0.022, 0.022);
             *turn = if follows { wrapped(*turn + by) } else { toward(*turn, to, 0.02) };
@@ -117,18 +123,20 @@ impl World {
 }
 
 pub fn draw(d: &mut DrawList, world: &World, mood: Mood) {
+    let watched = world.watched();
+    let follows = (world.wonder() >= 2 || watched > 1) && watched > 0;
     for (k, turn) in world.cameras.iter().enumerate() {
         let (at, out) = CAMERAS[k];
         let neck = at + Vec2::from_angle(out).at_height(0.0) * HANGS;
         // The model looks to the north, and hangs its head.
         let faces = Turn3::about_z(turn + SOUTH);
-        let down = faces * Turn3::about(vec3(1.0, 0.0, 0.0), 0.42);
+        let down = faces * Turn3::about(vec3(1.0, 0.0, 0.0), if watched == 0 { 1.05 } else { 0.42 });
         // Its eye is steady while it follows someone.
-        let on = world.wonder() >= 2 || world.tick / 40 % 3 < 2;
+        let on = watched > 0 && (follows || world.tick / 40 % 3 < 2);
         for name in ["cam_head", if on { "cam_on" } else { "cam_off" }] {
             put(d, name, neck * M, down);
         }
-        if world.wonder() >= 2 {
+        if follows {
             let eye = lens(k) + Vec2::from_angle(*turn).at_height(-0.3) * 0.5;
             d.lamp(eye * M, 3.2 * M, Color::rgb(236, 48, 34)).strength(2.2).cone(Vec2::from_angle(*turn).at_height(-0.55), 0.2, 0.5);
             // Its lamp goes along the street with him.

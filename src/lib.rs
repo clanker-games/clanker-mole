@@ -11,6 +11,7 @@ pub mod brawl;
 pub mod calls;
 pub mod den;
 pub mod draw;
+pub mod flesh;
 pub mod folk;
 pub mod hud;
 pub mod letters;
@@ -28,7 +29,7 @@ use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man};
 use night::{Came, Kept, Passes, Saying, Scene};
 use place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, M, Place, RUNGS, north};
-use rules::{Bar, Case, Choice, Rules, Run, Upgrade, Vice};
+use rules::{Bar, Case, Choice, Rules, Run, Slot, Upgrade, Vice};
 
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
 
@@ -114,6 +115,9 @@ pub enum Event {
     /// A phone, the Works' or Edda's, and one is lifted.
     Rings { edda: bool },
     Lifts,
+    /// The props take more than they can, and something is strapped on or off.
+    Creaks,
+    Straps,
     Crash,
     Claws,
     Dies,
@@ -171,6 +175,12 @@ pub struct World {
     /// Which of the two calls he has heard, and how many are dug out at the gate.
     pub heard: [bool; 2],
     pub hauled: f32,
+    /// The evening is still on, before the night's case; tonight goes to those he hurt; the
+    /// hours of the great job; and where the doctor is at work.
+    pub evening: bool,
+    pub amends: bool,
+    pub deep: f32,
+    pub fits: Option<Slot>,
     pub brawl: Option<Brawl>,
     pub man: Man,
     /// The ladder he is on is the far one.
@@ -190,7 +200,7 @@ const CRATE_SHOT: (Vec3, Vec3) = (vec3(1.95, -3.1, 1.5), vec3(0.3, -4.1, 0.98));
 impl World {
     /// How many meters the tunnel goes: one for each hour of digging, and a start.
     pub fn dug(&self) -> f32 {
-        1.0 + self.run.dug.min(13) as f32
+        1.0 + self.run.dug.min(13.0).floor()
     }
 
     /// Whether the picture is a camera's.
@@ -243,6 +253,9 @@ impl World {
         if let Some(shot) = self.calls_shot() {
             return look(shot);
         }
+        if let Some((shot, beside)) = self.flesh_shot() {
+            return if beside { aside(shot) } else { look(shot) };
+        }
         match self.scene {
             Scene::Calls => aside((vec3(1.2, -1.5, 1.95), vec3(-0.9, -4.6, 1.15))),
             Scene::Claws => aside((at(-0.2, 8.6, 1.8), at(-1.2, 12.0, 1.2))),
@@ -270,7 +283,7 @@ impl World {
 
     /// Where along the tunnel its far way up is.
     pub fn tunnel_end(&self) -> f32 {
-        self.tuning.rules.way_up as f32 - 0.6
+        self.tuning.rules.way_up - 0.6
     }
 
     fn climbs_on(&mut self, down: bool, events: &mut Vec<Event>) {
@@ -389,6 +402,10 @@ impl Game for World {
             sayings: Vec::new(),
             heard: [false; 2],
             hauled: 0.0,
+            evening: false,
+            amends: false,
+            deep: 0.0,
+            fits: None,
             brawl: None,
             man: Man::new(Place::Den, north(-0.4, 3.0), north(0.0, 1.0).angle()),
             far: false,
@@ -445,6 +462,8 @@ impl Game for World {
             Event::Rings { edda: false } => "phone",
             Event::Rings { edda: true } => "wire",
             Event::Lifts => "lifts",
+            Event::Creaks => "creak",
+            Event::Straps => "straps",
             Event::Crash => "crash",
             Event::Claws => "claws",
             Event::Dies => "tube_dies",
