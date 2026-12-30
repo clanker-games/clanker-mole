@@ -50,7 +50,7 @@ impl Ground {
 
 /// The middle of the way down in the street, and where he stands to use it.
 pub const HATCH: Vec2 = north(-5.35, 1.6);
-pub const BY_HATCH: Vec2 = north(-4.3, 1.9);
+pub const BY_HATCH: Vec2 = north(-4.1, 1.95);
 /// The foot of the ladder in the den.
 pub const LADDER: Vec2 = north(2.55, 4.5);
 /// Where he hangs on it.
@@ -78,6 +78,12 @@ impl Place {
             Place::Den if at.y > -0.45 => at.x.abs() < BORE && at.y < dug - 0.45,
             Place::Den => matches!(self.ground().at(at), b'.' | b'x'),
         }
+    }
+
+    /// The nearest place to `at` where a man can stand.
+    pub fn nearest(self, at: Vec2, dug: f32) -> Vec2 {
+        let ring = |k: i32| (0..k * 8).map(move |n| at + Vec2::from_angle(n as f32 / (k * 8) as f32 * std::f32::consts::TAU) * (k as f32 * 0.1));
+        std::iter::once(at).chain((1..40).flat_map(ring)).find(|&to| self.open(to, dug)).unwrap_or(at)
     }
 
     /// Whether the eye can be there.

@@ -343,10 +343,10 @@ impl World {
                     let can = if left > 0 { format!("{{use}} Sleep. {} of rest: -{} more fatigue", hours(left), left * r.rest) } else { "{use} Sleep".into() };
                     return line(Spot::Bed, true, can, "");
                 }
-                if run.way_up(r) && self.man.at.y > 3.6 && self.man.at.y < 5.4 {
+                if run.way_up(r) && (self.man.at.y - self.tunnel_end()).abs() < 0.5 {
                     return Some((Spot::TunnelEnd, "{use} Up to the far end of the street".into()));
                 }
-                let face = self.man.at.y > self.dug() - 1.9 && self.man.at.y > -1.2 && self.man.at.x.abs() < 1.3;
+                let face = self.man.at.y > self.dug() - if run.way_up(r) { 1.1 } else { 1.9 } && self.man.at.y > -1.2 && self.man.at.x.abs() < 1.3;
                 if face {
                     let to = if run.dug < r.way_up { format!("{} more to the end of the street", hours(r.way_up - run.dug)) } else { format!("{} more to the wall of the Works", hours(r.wall - run.dug)) };
                     let why = if run.crippled { "You can't dig with these wounds." } else if run.dug >= r.wall { "This is their wall. It ends here, for now." } else { "The night is over." };
@@ -421,11 +421,12 @@ impl World {
     }
 
     fn night(&mut self, sorry: bool) {
-        let was_in = self.run.wrath > 0;
+        let (was_in, dug) = (self.run.wrath > 0, self.run.dug);
         self.run.begins(&self.tuning.rules, sorry);
         if let Some(end) = self.run.end {
             return self.ends(end);
         }
+        self.helped = self.run.dug > dug;
         if sorry {
             self.back = was_in && self.run.wrath == 0;
             self.man.put(Place::Street, north(5.05, -4.55), -0.2);
@@ -457,7 +458,10 @@ impl World {
         self.folk = street::regulars();
         if let Some(case) = self.case() {
             for &(who, at, faces, way) in case.cast {
-                self.folk.push(street::stands(who, at, faces, way));
+                let one = street::stands(who, at, faces, way);
+                // Two of the last night's stand on the scaffold.
+                let on_it = case.id == "gallows" && at.y < -26.2 && at.x.abs() < 1.8;
+                self.folk.push(if on_it { one.raised(street::SCAFFOLD) } else { one });
             }
         }
     }
@@ -515,9 +519,7 @@ impl World {
                     tram.at += (self.since - 5.4).min(4.0) * 0.55 * DT;
                 }
                 if self.since > 11.0 || (on && self.since > 4.0) {
-                    self.man.put(Place::Street, CLAWS_AT + vec2(-1.1, 1.0), NORTH + 0.6);
-                    self.folk = vec![street::stands(Who::Foreman, CLAWS_AT + vec2(0.35, -0.75), NORTH + 0.25, Way::Plain)];
-                    self.enters(Scene::Claws);
+                    self.begins_claws();
                 }
             }
             Scene::Claws => {
@@ -699,6 +701,9 @@ impl World {
                     let (name, what) = words::turned(bar);
                     format!("{name}. {what}")
                 }));
+                if self.helped {
+                    lines.push("Somebody you helped has been digging at your tunnel for you.".into());
+                }
                 if lines.is_empty() {
                     lines.push("You sleep through the day.".into());
                 }
@@ -797,6 +802,13 @@ impl World {
         self.tram = Some(Tram { at: -21.0, pulled: false });
         self.man.put(Place::Street, north(10.0, 0.0), 0.0);
         self.enters(Scene::Tape);
+    }
+
+    /// The foreman walks home, and he is behind him.
+    pub fn begins_claws(&mut self) {
+        self.man.put(Place::Street, CLAWS_AT + vec2(-1.1, 1.0), NORTH + 0.4);
+        self.folk = vec![street::stands(Who::Foreman, CLAWS_AT + vec2(-0.3, -1.0), NORTH + 0.15, Way::Plain)];
+        self.enters(Scene::Claws);
     }
 
     // ---- a night

@@ -39,7 +39,6 @@ pub struct Staged {
     pub said: &'static [Said],
 }
 
-const EAST: f32 = 0.0;
 const SOUTH: f32 = std::f32::consts::FRAC_PI_2;
 const WEST: f32 = std::f32::consts::PI;
 const NORTH: f32 = -std::f32::consts::FRAC_PI_2;
@@ -56,7 +55,7 @@ pub const CASES: [Staged; 7] = [
         place: Place::Street,
         spot: north(-4.5, 3.2),
         him: (north(-4.35, 1.9), NORTH + 0.2),
-        shot: (at(-4.9, 1.1, 1.75), at(-4.05, 3.9, 0.95)),
+        shot: (at(-2.3, 1.0, 1.7), at(-4.5, 2.75, 1.05)),
         lens: (at(-1.2, 6.4, 3.6), at(-4.6, 2.6, 0.6)),
         cast: &[(Who::Boy, north(-4.3, 3.45), SOUTH - 0.1, Way::Plain)],
         well: &[(Who::Boy, north(-5.6, 3.9), 0.2, Way::Slumps), (Who::Baker, north(-4.4, 4.2), 2.9, Way::Waits)],
@@ -93,9 +92,9 @@ pub const CASES: [Staged; 7] = [
         place: Place::Street,
         spot: north(5.2, -4.9),
         him: (north(4.5, -4.2), 0.55),
-        shot: (at(3.4, -3.6, 1.8), at(6.3, -5.6, 1.1)),
+        shot: (at(2.5, -5.4, 1.75), at(5.5, -4.55, 1.2)),
         lens: (at(1.2, -1.6, 3.8), at(5.8, -5.4, 0.8)),
-        cast: &[(Who::Foreman, north(5.75, -4.35), WEST + 0.2, Way::Waits), (Who::Woman, north(5.9, -6.2), WEST - 0.6, Way::Bound)],
+        cast: &[(Who::Foreman, north(5.75, -4.35), WEST + 0.2, Way::Waits), (Who::Woman, north(6.0, -5.15), WEST - 0.3, Way::Bound)],
         well: &[(Who::Woman, north(5.6, -5.0), WEST, Way::Talks), (Who::Docker, north(4.9, -5.6), 0.7, Way::Talks)],
         badly: &[(Who::Woman, north(5.8, -6.6), WEST, Way::Slumps), (Who::Guard, north(5.0, -4.6), 0.4, Way::Waits)],
         tells: &["The Works locks this house at night, so nobody leaves owing rent.", "The house next to it burned last week."],
@@ -130,7 +129,7 @@ pub const CASES: [Staged; 7] = [
         place: Place::Street,
         spot: north(5.3, -8.4),
         him: (north(4.7, -8.0), 0.55),
-        shot: (at(3.5, -7.1, 1.8), at(6.3, -9.1, 1.25)),
+        shot: (at(2.3, -6.7, 1.75), at(5.3, -7.9, 1.2)),
         lens: (at(1.6, -5.2, 3.6), at(6.0, -9.0, 1.0)),
         cast: &[(Who::Guard, north(5.5, -7.5), 2.2, Way::Waits)],
         well: &[(Who::Woman, north(5.2, -8.6), 2.8, Way::Plain), (Who::Clerk, north(4.6, -7.9), 0.9, Way::Talks)],
@@ -167,7 +166,7 @@ pub const CASES: [Staged; 7] = [
         place: Place::Street,
         spot: north(4.7, 15.6),
         him: (north(4.0, 14.6), -0.75),
-        shot: (at(3.0, 13.6, 1.8), at(5.6, 16.6, 1.05)),
+        shot: (at(1.9, 14.4, 1.75), at(4.7, 15.3, 1.15)),
         lens: (at(1.0, 12.4, 3.8), at(5.2, 16.0, 0.8)),
         cast: &[(Who::Clerk, north(5.05, 15.9), 2.5, Way::Smokes)],
         well: &[(Who::Clerk, north(5.0, 16.0), 2.6, Way::Plain), (Who::Boy, north(5.5, 15.4), 2.9, Way::Plain)],
@@ -204,9 +203,9 @@ pub const CASES: [Staged; 7] = [
         place: Place::Street,
         spot: north(-3.9, -5.9),
         him: (north(-3.7, -5.0), 2.2),
-        shot: (at(-2.5, -4.0, 1.9), at(-5.4, -7.2, 0.7)),
+        shot: (at(-2.3, -3.6, 1.95), at(-4.6, -6.5, 0.8)),
         lens: (at(-0.6, -2.6, 3.8), at(-5.0, -6.8, 0.5)),
-        cast: &[(Who::Baker, north(-5.6, -5.1), -0.3, Way::Talks), (Who::Guard, north(-3.6, -7.6), 2.9, Way::Waits)],
+        cast: &[(Who::Baker, north(-4.7, -8.1), -1.9, Way::Talks), (Who::Guard, north(-3.6, -8.0), -2.2, Way::Waits)],
         well: &[(Who::Baker, north(-5.7, -5.2), 0.2, Way::Talks), (Who::Woman, north(-4.4, -5.0), 2.6, Way::Talks)],
         badly: &[(Who::Baker, north(-5.9, -5.0), 0.5, Way::Slumps), (Who::Guard, north(-3.7, -5.4), 2.6, Way::Waits)],
         tells: &["A Works tunnel has fallen in under the bakery, with people in it.", "The Works says there is no tunnel here."],

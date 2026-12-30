@@ -17,7 +17,7 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
     for bore in &BORES[..dug] {
         stand(d, bore, Vec3::ZERO, 0.0);
     }
-    stand(d, FACES[dug], Vec3::ZERO, 0.0);
+    stand(d, FACES[dug], vec3(0.0, dug as f32, 0.0), 0.0);
     // He sits back in either: the middle of the seat is where he sits.
     stand(d, "chair", CHAIR.at_height(0.0), 0.0);
     stand(d, "stool", STOOL.at_height(0.0), 0.0);

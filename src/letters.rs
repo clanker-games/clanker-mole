@@ -48,6 +48,8 @@ const fn hand(face: &'static Face, size: f32, middle: f32, pitch: f32) -> Hand {
 }
 
 pub const SAID: Hand = hand(&courier::FACE, 11.0, 3.5, 12.0);
+/// Words on black.
+pub const CARD: Hand = hand(&courier::FACE, 14.0, 4.5, 17.0);
 /// What is only good to know.
 pub const SMALL: Hand = hand(&courier::FACE, 9.0, 3.0, 10.0);
 /// A headline.

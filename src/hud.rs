@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::letters::{HUGE, Hand, SAID, SMALL, TITLE};
+use crate::letters::{CARD, HUGE, Hand, SAID, SMALL, TITLE};
 use crate::night::{Board, Button, Card, LETTERS, Passes, Scene};
 use crate::place::M;
 use crate::rules::{Bar, End, Tone};
@@ -85,7 +85,7 @@ fn tube(d: &mut DrawList, tick: u32, label: &str) {
 fn gauge(d: &mut DrawList, world: &World, at: Vec2, bars: usize, turns: [i32; 4]) {
     let r = &world.tuning.rules;
     let long = 104.0;
-    d.round_rect(Rect::new(at.x - 7.0, at.y - 7.0, long + 88.0, bars as f32 * 12.0 + 10.0), 3.0, BACK);
+    d.round_rect(Rect::new(at.x - 7.0, at.y - 7.0, long + 88.0 + if world.turned(Bar::Anger) { 22.0 } else { 0.0 }, bars as f32 * 12.0 + 10.0), 3.0, BACK);
     for (k, bar) in Bar::ALL.into_iter().enumerate().take(bars) {
         let full = world.run.long(r, bar) as f32;
         let whole = r.full as f32;
@@ -189,12 +189,15 @@ fn board(d: &mut DrawList, world: &World, board: &Board) {
     let head = title + tells.len() as f32 * SAID.pitch + 6.0;
     let all: f32 = head + board.buttons.iter().map(|button| high(button) + 4.0).sum::<f32>();
     let picked = board.buttons.get(usize::from(world.pick));
-    let whys: Vec<String> = picked.and_then(|button| button.shown.as_ref()).map_or(Vec::new(), |o| o.why.iter().flat_map(|&why| SMALL.wrap(words::why(why).1, wide)).collect());
+    let whys: Vec<String> = picked.and_then(|button| button.shown.as_ref()).map_or(Vec::new(), |o| o.why.iter().filter(|&&why| why != crate::rules::Why::OnFoot || world.man.place == crate::place::Place::Street).flat_map(|&why| SMALL.wrap(words::why(why).1, wide)).collect());
     let hint = "Hold {use} to choose";
     let all_with = all + whys.len() as f32 * SMALL.pitch + 20.0;
     let low = if small { 52.0 } else { 20.0 };
     let mut y = ((H - all_with) / 2.0).max(low).min((H - all_with - 4.0).max(6.0));
-    d.gradient(Rect::new(x - 60.0, 0.0, 60.0, H), &[Color::rgba(6, 8, 7, 0), Color::rgba(6, 8, 7, 40), Color::rgba(6, 8, 7, 80), Color::rgba(6, 8, 7, 120), Color::rgba(6, 8, 7, 150)]);
+    // It goes dark towards the buttons.
+    for k in 0..15 {
+        d.rect(Rect::new(x - 60.0 + k as f32 * 4.0, 0.0, 4.0, H), Color::rgba(6, 8, 7, k * 10));
+    }
     d.rect(Rect::new(x, 0.0, W - x, H), Color::rgba(6, 8, 7, 150));
     if !board.name.is_empty() {
         TITLE.say(d, vec2(x, y), board.name, AMBER, "hud");
@@ -268,12 +271,12 @@ fn card(d: &mut DrawList, world: &World, card: Card) {
     let mut rows: Vec<(String, bool)> = Vec::new();
     for (k, line) in lines.iter().enumerate() {
         let big = paper && k == 0;
-        rows.extend(if big { TITLE.wrap(line, 480.0) } else { SAID.wrap(line, 400.0) }.into_iter().map(|row| (row, big)));
+        rows.extend(if big { TITLE.wrap(line, 480.0) } else { CARD.wrap(line, 450.0) }.into_iter().map(|row| (row, big)));
         rows.push((String::new(), false));
     }
     rows.pop();
-    let pitch = 14.0;
-    let high = rows.iter().map(|(row, big)| if *big { 24.0 } else if row.is_empty() { 9.0 } else { pitch }).sum::<f32>();
+    let pitch = CARD.pitch;
+    let high = rows.iter().map(|(row, big)| if *big { 24.0 } else if row.is_empty() { 11.0 } else { pitch }).sum::<f32>();
     let mut y = (H - high) / 2.0 - 10.0;
     if paper {
         // The evening paper, pinned up.
@@ -288,12 +291,12 @@ fn card(d: &mut DrawList, world: &World, card: Card) {
     }
     for (row, big) in rows {
         if row.is_empty() {
-            y += 9.0;
+            y += 11.0;
             continue;
         }
         let shown: String = row.chars().take(left).collect();
         left = left.saturating_sub(row.len());
-        let hand = if big { &TITLE } else { &SAID };
+        let hand = if big { &TITLE } else { &CARD };
         let x = (W - hand.wide(&row)) / 2.0;
         let color = if paper { Color::rgb(26, 24, 20) } else { INK };
         if !shown.is_empty() {
@@ -458,13 +461,15 @@ pub fn draw(d: &mut DrawList, world: &World) {
             if let Some(brawl) = &world.brawl
                 && brawl.over.is_none()
             {
-                middle(d, &SAID, 330.0, "{swipe} swipe   {block} hold to block   {shove} shove", INK, "hud");
+                // To the right of the gauge.
+                let mut line = |y: f32, text: &str, color: Color| SAID.say(d, vec2(424.0 - SAID.wide(text) / 2.0, y), text, color, "hud");
+                line(336.0, "{swipe} swipe   {block} hold to block   {shove} shove", INK);
                 let told = match brawl.does {
                     crate::brawl::His::Winds => "He swings. Block it.",
                     crate::brawl::His::Covers => "His guard is up. Shove him.",
                     _ => "",
                 };
-                middle(d, &SAID, 312.0, told, AMBER, "hud");
+                line(316.0, told, AMBER);
             }
         }
         Scene::Watch if world.on_tube() => {

@@ -1,0 +1,102 @@
+//! One of the players plays, and each screen is written as a picture: `cargo run -q --release
+//! --example tour -- KIND SEED OUT [reads:SECONDS] [night:N] [to:SECONDS] [each:SECONDS]
+//! [only:Case,After] [last:N]
+//! [tell:1] [begin:night] [until:falls]`. It says what happens as it goes.
+
+#[path = "../tests/player/mod.rs"]
+mod player;
+
+use engine::assets::Assets;
+use engine::parts::split;
+use engine::prelude::*;
+use gpu::{Renderer, headless, wgpu};
+use mole::{Begin, Tuning, World};
+use player::{KINDS, Player};
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let kind = KINDS.into_iter().find(|kind| format!("{kind:?}").to_lowercase() == args[0]).expect("a kind of player");
+    let seed: u64 = args[1].parse().expect("a seed");
+    let told = |name: &str| args[3..].iter().find_map(|arg| arg.strip_prefix(name)).map(str::to_string);
+    let number = |name: &str, or: f32| told(name).map_or(or, |n| n.parse().expect("a number"));
+    let mut player = Player::new(kind, seed);
+    player.reads = number("reads:", 2.0);
+    let mut tuning = Tuning::default();
+    if told("begin:").is_some() {
+        tuning.begin = Begin::Night;
+    }
+    let (night, to, each) = (number("night:", 1.0) as i32, number("to:", 900.0), number("each:", 0.0));
+    let last = number("last:", 99.0) as i32;
+    let assets = Assets::of::<World>().unwrap_or_else(|errors| panic!("{:.1500}", format!("{errors:?}")));
+    let (device, queue) = headless().expect("a GPU, or one made of software");
+    let mut gpu = Renderer::new(&device, &queue, gpu::FORMAT, assets);
+    gpu.scenes_at_most(World::SCENE_DRAW_MAX);
+    let mut world = World::new(seed, tuning);
+    // `cases:1` only looks at each case's screen, as it is staged.
+    if told("cases:").is_some() {
+        for k in 0..world.tuning.cases.len() {
+            world.run.cases = k;
+            world.run.night = k as i32 + 1;
+            world.run.hours = 6;
+            world.case_on = true;
+            world.stages_case();
+            let case = world.case().expect("it waits");
+            world.man.put(case.place, case.him.0, case.him.1);
+            world.enters(mole::night::Scene::Case);
+            for _ in 0..90 {
+                world.step(&Input::NONE, &mut Vec::new());
+            }
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{k}.png", args[2]));
+        }
+        world.begins_claws();
+        for _ in 0..90 {
+            world.step(&Input::NONE, &mut Vec::new());
+        }
+        picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_claws.png", args[2]));
+        return;
+    }
+    let mut was = (world.scene, world.man.place);
+    let mut events = Vec::new();
+    for tick in 0..(to * 60.0) as u32 {
+        let input = player.input(&world);
+        events.clear();
+        world.step(&input, &mut events);
+        world.check_invariants().expect("the world holds");
+        let now = (world.scene, world.man.place);
+        let new = std::mem::discriminant(&now.0) != std::mem::discriminant(&was.0) || now.1 != was.1 || world.since < 0.02;
+        if new {
+            let run = &world.run;
+            println!("{:7.1} night {} hours {} {:?} {:?} | {} {} {} {} sus {} dug {}", tick as f32 / 60.0, run.night, run.hours, world.scene, now.1, run.anger, run.wounds, run.fatigue, run.gloom, run.sus, run.dug);
+        }
+        if told("tell:").is_some() && tick % 60 == 0 {
+            println!("        {:?} at {:.2?} yaw {:.2} dark {:.2} {:?} case {}", world.man.doing, world.man.at, world.man.yaw, world.dark, world.spot(), world.case().is_some());
+        }
+        was = now;
+        // A picture of a screen once it has come on, and one a while later.
+        let age = (world.since * 60.0).round() as u32;
+        let shoots = if each > 0.0 { tick % (each * 60.0) as u32 == 0 } else { age == 100 || age == 330 || told("only:").is_some() && [30, 60, 200].contains(&age) };
+        let shoots = shoots && told("only:").is_none_or(|only| only.split(',').any(|name| format!("{:?}", world.scene).starts_with(name)));
+        if shoots && run_night(&world) >= night && run_night(&world) <= last {
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{tick:06}.png", args[2]));
+        }
+        if run_night(&world) > last || told("until:").is_some() && world.kept.falls > 0 && world.scene == mole::night::Scene::Free {
+            break;
+        }
+    }
+}
+
+fn run_night(world: &World) -> i32 {
+    world.run.night
+}
+
+fn picture(world: &World, gpu: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, assets: &'static Assets, path: &str) {
+    let mut d = DrawList::new();
+    world.draw(&mut d);
+    d.name_marks(&engine::buttons::Names::begin(World::ACTIONS, Device::Keyboard));
+    let d = d.scaled(8).unwrap_or_else(|| panic!("no window can enlarge {:?}", d.first_unscaled().map(|command| &command.op)));
+    let parts = split(&d).unwrap_or_else(|why| panic!("the CPU draws it: {why}"));
+    let mut encoder = device.create_command_encoder(&Default::default());
+    gpu.draw(&mut encoder, &parts, assets, (1280, 720), (1280, 720), 4);
+    queue.submit([encoder.finish()]);
+    gpu.read_back().expect("a frame was drawn").write_png(path, 1).expect("the picture is written");
+}

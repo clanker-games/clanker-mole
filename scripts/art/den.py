@@ -7,7 +7,7 @@ def tunnel(k):
     def ring(i):
         z=random.Random(900+i);n=9;g=[]
         for a in range(n+1):
-            t=math.pi*a/n;w=1.62*(1+z.uniform(-.08,.08));g.append((-math.cos(t)*w,-i*.5,max(0,math.sin(t))*w*1.42+(0 if a in (0,n) else z.uniform(-.05,.08))))
+            t=math.pi*a/n;w=1.62*(1+z.uniform(-.08,.08))*(1.12 if i==0 else 1);g.append((-math.cos(t)*w,-i*.5,max(0,math.sin(t))*w*1.42+(0 if a in (0,n) else z.uniform(-.05,.08))))
         return g
     for i in (2*k,2*k+1):
         A,B=ring(i),ring(i+1);z=random.Random(i)

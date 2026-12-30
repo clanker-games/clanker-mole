@@ -148,7 +148,9 @@ impl Man {
             self.vel = Vec2::ZERO;
         }
         let was = self.at;
-        self.at = self.place.go(self.at, self.vel * DT, dug);
+        // A case can have him stand where he could not walk: he comes out of there.
+        let near = self.place.nearest(self.at, dug);
+        self.at = if near == self.at { self.place.go(self.at, self.vel * DT, dug) } else { self.at + (near - self.at) * 0.15 + (near - self.at).normalized() * 0.01 };
         if to.length() > 0.1 {
             self.faces = toward(self.faces, to.angle(), 0.13);
         }

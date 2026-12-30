@@ -14,6 +14,8 @@ use crate::place::{DRAIN, M, Place, north};
 /// The two cameras: where each hangs on its wall, and the way out from that wall.
 pub const CAMERAS: [(Vec3, f32); 2] = [(vec3(6.35, -1.0, 4.3), std::f32::consts::PI), (vec3(-6.4, -15.0, 4.6), 0.0)];
 const HANGS: f32 = 0.86;
+/// How high the floor of the scaffold is.
+pub const SCAFFOLD: f32 = 1.32;
 const SOUTH: f32 = std::f32::consts::FRAC_PI_2;
 const HUT: Vec2 = north(17.5, 21.0);
 
@@ -133,6 +135,13 @@ pub fn draw(d: &mut DrawList, world: &World, mood: Mood) {
     }
     for one in &world.folk {
         someone(d, one, mood.anger);
+    }
+    if let Some(brawl) = &world.brawl {
+        let build = crate::brawl::thug().build;
+        // A lamp over the two of them, wherever they are.
+        let middle = (world.man.at + brawl.at) * 0.5;
+        d.lamp((middle + vec2(-0.4, 1.3)).at_height(2.7) * M, 5.0 * M, Color::rgb(240, 190, 120)).strength(3.4);
+        crate::draw::folk(d, Who::Thug, &brawl.person.joints(&build), mood.anger);
     }
     let staged = |id: &str| world.case().is_some_and(|case| case.id == id) || matches!(world.scene, Scene::After { .. } | Scene::Fight) && world.pressed().0.id == id;
     let on_tube = |id: &str| world.on_tube() && world.run.due().is_some_and(|later| later.case == id);

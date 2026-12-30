@@ -134,6 +134,8 @@ pub struct World {
     pub last: Option<String>,
     /// He has come back from wrath, and nobody has said anything yet.
     pub back: bool,
+    /// Those he made amends to have dug for him.
+    pub helped: bool,
     pub came: Vec<Came>,
     pub was_turned: Vec<Bar>,
     pub offers: Vec<Upgrade>,
@@ -207,7 +209,7 @@ impl World {
                 _ => self.man.camera(&self.tuning),
             },
             Scene::Tape => look((at(-21.6, 18.9, 3.3), at(-26.6, 20.7, 0.95))),
-            Scene::Claws => aside((at(-2.75, 9.4, 1.8), at(-0.5, 12.6, 1.3))),
+            Scene::Claws => aside((at(-0.2, 8.6, 1.8), at(-1.2, 12.0, 1.2))),
             Scene::Gauge { .. } => look((at(-1.75, 1.95, 1.8), at(-0.15, 3.15, 1.5))),
             Scene::Case => self.case().map_or_else(|| self.man.camera(&self.tuning), |case| aside(case.shot)),
             Scene::After { .. } => look(self.pressed().0.shot),
@@ -337,6 +339,7 @@ impl Game for World {
             after_case: 0,
             last: None,
             back: false,
+            helped: false,
             came: Vec::new(),
             was_turned: Vec::new(),
             offers: Vec::new(),

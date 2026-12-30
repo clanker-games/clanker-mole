@@ -1,26 +1,26 @@
 # written by scripts/art/export.py: nobody edits it by hand. 32 units a meter, y to the south.
 
 solid bore_0_0
-corner c0 -55.46 0 0
+corner c0 -62.12 0 0
 corner c1 -51.27 16 0
 corner c2 -47.11 16 25.18
-corner c3 -46.6 0 25.63
+corner c3 -52.19 0 28.52
 corner c4 -38.99 16 48.01
-corner c5 -40.73 0 49.83
+corner c5 -45.62 0 55.66
 corner c6 -24.95 16 62.73
-corner c7 -26.83 0 64.6
+corner c7 -30.05 0 72.52
 corner c8 -9.68 16 77.67
-corner c9 -8.92 0 72.51
+corner c9 -9.99 0 81.14
 corner c10 9.2 16 74.12
-corner c11 9.05 0 74.93
+corner c11 10.13 0 83.68
 corner c12 25.55 16 63.95
-corner c13 26.81 0 66.69
+corner c13 30.02 0 74.6
 corner c14 40.14 16 49.11
-corner c15 39.43 0 46.76
+corner c15 44.17 0 52.4
 corner c16 48.74 16 24.08
-corner c17 47.51 0 25.15
+corner c17 53.21 0 28.09
 corner c18 50.81 16 0
-corner c19 49.43 0 0
+corner c19 55.36 0 0
 corner c20 -55.87 32 0
 corner c21 -49.86 32 25.84
 corner c22 -36.95 32 46.27

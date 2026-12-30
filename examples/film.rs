@@ -48,7 +48,7 @@ fn main() {
             }
             None => runner.state().draw(&mut d),
         }
-        d.name_buttons(Device::Keyboard);
+        d.name_marks(&engine::buttons::Names::begin(World::ACTIONS, Device::Keyboard));
         let quarters = (size.0 * 4 / World::CANVAS_SIZE.0).max(4);
         let d = d.scaled(quarters).unwrap_or_else(|| panic!("no window can enlarge {:?}", d.first_unscaled().map(|command| &command.op)));
         let canvas = (World::CANVAS_SIZE.0 * quarters / 4, World::CANVAS_SIZE.1 * quarters / 4);

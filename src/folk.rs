@@ -151,6 +151,14 @@ impl Someone {
         Someone { who, at, faces, way, to: None, pace: 1.1, looks: 0.0, nods: 0.0, up: 0.0, hushed: false, person: Person::new(&who.build(), &who.walk(), feet, faces) }
     }
 
+    /// Stands `up` meters over the street, on what is built there.
+    pub fn raised(mut self, up: f32) -> Someone {
+        self.up = up;
+        let feet = (self.at * M).at_height((Place::Street.floor(self.at) + up) * M);
+        self.person = Person::new(&self.who.build(), &self.who.walk(), feet, self.faces);
+        self
+    }
+
     /// Goes on by a step. `eyes` is where they look, if at anyone.
     pub fn steps(&mut self, place: Place, eyes: Option<Vec2>, tick: u32) {
         let mut faces = self.faces;
