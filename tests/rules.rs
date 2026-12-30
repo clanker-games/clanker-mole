@@ -3,7 +3,7 @@
 //! the same bars each dawn.
 
 use mole::Tuning;
-use mole::rules::{Blows, End, Run, Upgrade};
+use mole::rules::{Blows, End, Run, Upgrade, Vice};
 
 fn upgrade(name: &str) -> Upgrade {
     let own = |up: &Upgrade| format!("{up:?}").to_lowercase() == name;
@@ -69,6 +69,11 @@ fn the_nights_of_the_scripted_runs_come_out_the_same() {
             }
             if yes("shows_face") {
                 run.sits_among(&rules);
+            }
+            match of("vice") {
+                Some("-") => run.goes_without(&rules),
+                Some(vice) => run.has_one(&rules, Vice::ALL.into_iter().find(|own| format!("{own:?}").to_lowercase() == vice).expect("one of the four")),
+                None => {}
             }
             if yes("stays_home") {
                 run.stays_home(&rules);

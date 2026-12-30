@@ -75,6 +75,7 @@ pub struct Rules {
     pub hurts: i32,
     pub watched: f32,
     pub blind: i32,
+    pub vices: Vices,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,6 +120,44 @@ pub struct Choice {
 pub struct Case {
     pub id: String,
     pub choices: Vec<Choice>,
+}
+
+/// What helps now and costs later. The numbers of the four are in the order of
+/// [`Vice::ALL`], and `tuning.toml` says what each is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Vices {
+    pub give: [i32; 4],
+    pub dull: i32,
+    pub fade: i32,
+    pub hooked: i32,
+    pub crave: i32,
+    pub toll: i32,
+    pub cough: i32,
+    pub smoke_heal: i32,
+    pub hangover: i32,
+    pub coffee_back: i32,
+    pub worms_sus: i32,
+    pub worms_hours: i32,
+}
+
+/// One of these a night, at home, and one habit for all four.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Vice {
+    Smoke,
+    Drink,
+    Coffee,
+    Worms,
+}
+
+impl Vice {
+    pub const ALL: [Vice; 4] = [Vice::Smoke, Vice::Drink, Vice::Coffee, Vice::Worms];
+
+    /// The bar it helps.
+    pub fn bar(self) -> Bar {
+        [Bar::Anger, Bar::Gloom, Bar::Fatigue, Bar::Wounds][self as usize]
+    }
 }
 
 /// What stays when he falls: one of these after each run.
@@ -283,6 +322,18 @@ pub struct Run {
     pub pending: Vec<Later>,
     pub blind: i32,
     pub watched: bool,
+    /// How used to them he is, and the nights without since the last.
+    pub habit: i32,
+    dry: i32,
+    /// Tonight has been settled: he had this one, or went without.
+    pub had: Option<Vice>,
+    settled: bool,
+    pub last: Option<Vice>,
+    /// He drank the evening before, or tonight; he smoked tonight; and the fatigue that is
+    /// still to come of it.
+    pub drunk: bool,
+    smoked: bool,
+    jitters: i32,
     pub homes: i32,
     pub evenings: i32,
     pub kinds: i32,
@@ -320,6 +371,14 @@ impl Run {
             pending: Vec::new(),
             blind: 0,
             watched: false,
+            habit: 0,
+            dry: 0,
+            had: None,
+            settled: false,
+            last: None,
+            drunk: false,
+            smoked: false,
+            jitters: 0,
             homes: 0,
             evenings: 0,
             kinds: 0,
@@ -420,6 +479,7 @@ impl Run {
     pub fn begins(&mut self, r: &Rules, sorry: bool) {
         self.night += 1;
         (self.dug_now, self.watched) = (0, false);
+        (self.had, self.settled) = (None, false);
         if self.night > r.nights {
             self.night = r.nights;
             self.end = Some(End::Stands);
@@ -433,6 +493,8 @@ impl Run {
         }
         self.anger = (self.anger + r.grind).min(self.full);
         self.dusk = self.anger;
+        let jitters = std::mem::take(&mut self.jitters);
+        self.tires(r, jitters);
         if self.wrath > 0 {
             if self.wrath > r.wrath_nights + 2 * i32::from(self.has(Upgrade::Cool)) {
                 self.end = Some(End::Wrath);
@@ -659,6 +721,79 @@ impl Run {
         self.homes += 1;
     }
 
+    // ---- what helps now and costs later
+
+    fn moves_bar(&mut self, r: &Rules, bar: Bar, by: i32) {
+        match bar {
+            Bar::Anger => self.angers(r, by, false, false),
+            Bar::Wounds => self.wounded(r, by),
+            Bar::Fatigue => self.tires(r, by),
+            Bar::Gloom => self.glooms(r, by),
+        }
+    }
+
+    /// What one would take off its bar tonight: less, the more he is used to them.
+    pub fn gives(&self, r: &Rules, vice: Vice) -> i32 {
+        (r.vices.give[vice as usize] - r.vices.dull * self.habit).max(1)
+    }
+
+    /// Whether he can have one yet tonight.
+    pub fn can_have(&self) -> bool {
+        !self.settled
+    }
+
+    pub fn hooked(&self, r: &Rules) -> bool {
+        self.habit >= r.vices.hooked
+    }
+
+    pub fn has_one(&mut self, r: &Rules, vice: Vice) {
+        let v = &r.vices;
+        (self.drunk, self.smoked, self.settled) = (false, false, true);
+        self.moves_bar(r, vice.bar(), -self.gives(r, vice));
+        let was = self.habit;
+        self.habit += 1;
+        self.dry = 0;
+        match vice {
+            Vice::Smoke => {
+                self.smoked = true;
+                if was >= v.hooked - 1 {
+                    self.wounded(r, v.cough);
+                }
+            }
+            Vice::Drink => (self.drunk, self.jitters) = (true, v.hangover),
+            Vice::Coffee => self.jitters = v.coffee_back,
+            Vice::Worms => {
+                self.sus += v.worms_sus;
+                self.hours += v.worms_hours;
+            }
+        }
+        (self.had, self.last) = (Some(vice), Some(vice));
+        self.grayer(r);
+    }
+
+    /// The evening goes by without one, which matters to one who is hooked.
+    pub fn goes_without(&mut self, r: &Rules) {
+        (self.drunk, self.smoked, self.settled) = (false, false, true);
+        if let Some(last) = self.last
+            && self.hooked(r)
+        {
+            self.moves_bar(r, last.bar(), r.vices.crave);
+        }
+        self.dry += 1;
+        if self.dry % r.vices.fade == 0 {
+            self.habit = (self.habit - 1).max(0);
+        }
+        self.grayer(r);
+    }
+
+    /// Once hooked, every evening is a little grayer. And who was seen at the worms is found.
+    fn grayer(&mut self, r: &Rules) {
+        if self.hooked(r) {
+            self.glooms(r, r.vices.toll);
+        }
+        self.suspected(r, 0);
+    }
+
     pub fn rests(&mut self, r: &Rules) {
         self.hours -= 1;
         self.tires(r, -r.rest);
@@ -696,6 +831,9 @@ impl Run {
     /// badly.
     pub fn dawns(&mut self, r: &Rules, mut rolls: impl FnMut() -> f32) -> Vec<(Later, bool)> {
         self.blind = (self.blind - 1).max(0);
+        if !self.settled {
+            self.goes_without(r);
+        }
         let (due, rest): (Vec<Later>, Vec<Later>) = self.pending.drain(..).partition(|later| later.night <= self.night);
         self.pending = rest;
         let mut came = Vec::new();
@@ -709,7 +847,8 @@ impl Run {
         self.turns(r);
         self.tires(r, -r.sleep - if self.has(Upgrade::Sleeper) { 2 } else { 0 });
         if self.fatigue <= r.heals_at {
-            self.wounded(r, -r.heal);
+            let less = if self.smoked { r.vices.smoke_heal } else { 0 };
+            self.wounded(r, -(r.heal - less).max(0));
         }
         if self.gloom >= r.gloomy {
             self.angers(r, r.mood, false, false);

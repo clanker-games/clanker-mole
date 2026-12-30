@@ -45,7 +45,7 @@ sus_full = 20
 sus_quiet = 6
 sus_cameras = 12
 sus_door = 18
-sus_kind = 9
+sus_kind = 11
 sus_cold = 2
 sus_harsh = -4
 sus_amends = 2
@@ -67,7 +67,7 @@ streak = 2
 streak_by = 3
 least = 2
 # The most that anger moves in a night.
-night_most = 7
+night_most = 9
 # What sleep by day, an hour of rest and an hour of work do to fatigue.
 sleep = 6
 rest = 4
@@ -108,6 +108,30 @@ hurts = 6
 # What is left of the chance that it goes badly, for one who watches.
 watched = 0.4
 blind = 3
+
+# What helps now and costs later: a cigarette, a drink, coffee, live worms. One a night, at
+# home, after the case, and one habit for all four.
+[rules.vices]
+# What each takes off anger, gloom, fatigue and wounds, and how much less that is with each
+# step of habit: never less than 1.
+give = [3, 3, 6, 6]
+dull = 1
+# The nights without for the habit to go down a step.
+fade = 3
+# From this habit on he needs it. A night without puts `crave` on the bar that the last one
+# helped, every evening adds `toll` gloom, and a cigarette costs `cough` wounds.
+hooked = 3
+crave = 3
+toll = 2
+cough = 1
+# The wounds that don't heal the day after a cigarette, the fatigue of the night after a
+# drink, and what comes back the night after coffee.
+smoke_heal = 2
+hangover = 2
+coffee_back = 4
+# Somebody may see him at the worms, and they make for a longer night.
+worms_sus = 2
+worms_hours = 1
 
 # The cases, one a night in this order. `later` is in how many nights it shows what came
 # of it, `bad` the chance that it went badly, and `badly` and `well` its anger and gloom.

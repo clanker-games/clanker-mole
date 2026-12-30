@@ -18,6 +18,11 @@ class Traced(Seven):
         own=s.r;out=[];s.r=Dice(own,out);f(*a);s.r=own;s.log.append(f"{name}:{','.join(map(str,out)) or '-'}")
     def fight(s,o): s.rolls('fight',super().fight,o)
     def after(s,w): s.log.append(f'watched:{int(w>0)}');s.rolls('after',super().after,w)
+    def ask(s,opts):
+        n=len(s.log);o=super().ask(opts);del s.log[n:]      # what he thought he read, after a drink, is not what it cost
+        s.log.append(f"choose:{o['id']}:{o['anger']}:{o['hours']}:{o['fatigue']}:{o['sus']}");return o
+    def indulge(s):
+        was=dict(s.uses);super().indulge();s.log.append('vice:'+next((k for k in s.uses if s.uses[k]>was[k]),'-'))
     def dig(s,h,helped=False):
         if not helped: s.log.append(f'dig:{h}')
         super().dig(h,helped)
@@ -42,7 +47,7 @@ Traced.transform0=Traced.transform
 P=[Ordinary,Careful,Kind,Ruthless,Repent,TwoFaced,Random_,Random_]
 for i in range(240):
     pick=random.Random(i);ups=pick.sample(UPS,pick.choice((0,0,1,3)))
-    g=Traced(5000+i,Asked(P[i%len(P)]()),R,None,ups);g.log=[]
+    g=Traced(5000+i,Asked(P[i%len(P)]()),R,None,ups,replace(HOME,use=('some','heavy','none','heavy')[i%4 if i%3 else 1]));g.log=[]
     out.append('run '+(','.join(ups) or '-'))
     # what he does goes to the night it is done in, and a night ends as the next one begins
     states={}
