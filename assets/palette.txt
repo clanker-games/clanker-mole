@@ -1,0 +1,34 @@
+# Every color of the game's models, written by scripts/art/export.py: KEY NAME #rrggbb.
+# A triangle's nudge in the meshes does the shades between.
+a paint_0 #1a1614
+b paint_1 #1a1a1c
+c paint_2 #22221f
+d paint_3 #241e17
+e paint_4 #262826
+f paint_5 #282723
+g paint_6 #2a261e
+h paint_7 #332f26
+i paint_8 #34312b
+j paint_9 #383025
+k paint_10 #413427
+l paint_11 #4a2428
+m paint_12 #50332b
+n paint_13 #504637
+o paint_14 #514c3f
+p paint_15 #58514b
+q paint_16 #5f2f27
+r paint_17 #605848
+s paint_18 #687062
+t paint_19 #764c23
+u paint_20 #7a5449
+v paint_21 #836b5d
+w paint_22 #877e6f
+x paint_23 #896059
+y paint_24 #8a7d60
+z paint_25 #99725e
+A paint_26 #aa8c3c
+B paint_27 #ad9763
+C paint_28 #c1892f
+D paint_29 #e4aa5a
+E paint_30 #f06e2c
+F paint_31 #f0b45c
