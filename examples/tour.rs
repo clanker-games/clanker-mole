@@ -119,8 +119,9 @@ fn main() {
         was = now;
         // A picture of a screen once it has come on, and one a while later.
         let age = (world.since * 60.0).round() as u32;
-        let shoots = if each > 0.0 { tick % (each * 60.0) as u32 == 0 } else { age == 100 || age == 330 || told("only:").is_some() && [30, 60, 200].contains(&age) };
+        let shoots = if each > 0.0 { tick.is_multiple_of((each * 60.0).round() as u32) } else { age == 100 || age == 330 || told("only:").is_some() && [30, 60, 200].contains(&age) };
         let shoots = shoots && told("only:").is_none_or(|only| only.split(',').any(|name| format!("{:?}", world.scene).starts_with(name)));
+        let shoots = shoots && tick as f32 >= number("from:", 0.0) * 60.0;
         if shoots && run_night(&world) >= night && run_night(&world) <= last {
             picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{tick:06}.png", args[2]));
         }

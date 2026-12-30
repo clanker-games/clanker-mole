@@ -9,7 +9,7 @@ This is the first playable: the push that begins it, then seven nights on one st
 You need Git, Rust, and [Clanker Engine](https://github.com/clanker-games/clanker-engine) in the folder beside this one.
 
 ```
-cargo play --release
+cargo play
 ```
 
 | | Keys and mouse | Gamepad |
