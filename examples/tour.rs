@@ -1,7 +1,7 @@
 //! One of the players plays, and each screen is written as a picture: `cargo run -q --release
 //! --example tour -- KIND SEED OUT [reads:SECONDS] [night:N] [to:SECONDS] [each:SECONDS]
 //! [only:Case,After] [last:N]
-//! [tell:1] [begin:night] [until:falls]`. It says what happens as it goes.
+//! [tell:1] [flesh:1] [begin:night] [until:falls]`. It says what happens as it goes.
 
 #[path = "../tests/player/mod.rs"]
 mod player;
@@ -62,6 +62,67 @@ fn main() {
             world.step(&Input::NONE, &mut Vec::new());
         }
         picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_claws.png", args[2]));
+        return;
+    }
+    // `flesh:1` looks at all that can happen to his body: the great job, each place empty, with
+    // something cheap in it and with a bionic, the buyer, the bench and each thing strapped on.
+    if told("flesh:").is_some() {
+        use mole::night::Scene;
+        use mole::rules::{Gear, Slot};
+        let mut shoots = |world: &mut World, name: String, held: bool, steps: i32| {
+            let input = if held { player::use_held() } else { Input::NONE };
+            for _ in 0..steps {
+                world.step(&input, &mut Vec::new());
+            }
+            picture(world, &mut gpu, &device, &queue, assets, &format!("{}_{name}.png", args[2]));
+        };
+        world.kept.opened = true;
+        world.case_on = false;
+        world.run.night = 3;
+        world.run.scrap = 9;
+        let clean = world.run.clone();
+        world.begins_deep();
+        shoots(&mut world, "a0".into(), false, 60);
+        for k in 1..6 {
+            shoots(&mut world, format!("a{k}"), true, 108);
+        }
+        for k in 6..9 {
+            shoots(&mut world, format!("a{k}"), false, 14);
+        }
+        for slot in Slot::ALL {
+            world.evening = true;
+            world.run = clean.clone();
+            world.run.empty = Some(slot);
+            world.shows_place(slot);
+            shoots(&mut world, format!("b{slot:?}0"), false, 100);
+            world.limps_on();
+            shoots(&mut world, format!("b{slot:?}1"), false, 60);
+            world.run.stub = true;
+            world.shows_place(slot);
+            shoots(&mut world, format!("b{slot:?}2"), false, 100);
+            (world.run.empty, world.run.stub) = (None, false);
+            world.run.parts = vec![slot];
+            world.fits = Some(slot);
+            world.after_dark(mole::night::Card::Doctor);
+            shoots(&mut world, format!("b{slot:?}3"), false, 100);
+        }
+        world.run = clean.clone();
+        world.run.hurt_at = 2;
+        (world.run.anger, world.run.gloom, world.run.wounds, world.run.fatigue) = (20, 19, 16, 18);
+        world.evening_begins();
+        shoots(&mut world, "c0".into(), false, 90);
+        world.evening = false;
+        world.run = clean.clone();
+        world.enters(Scene::Bench);
+        shoots(&mut world, "d0".into(), false, 90);
+        for (k, gear) in Gear::ALL.into_iter().enumerate() {
+            world.run.straps(&world.tuning.rules.clone(), gear);
+            world.enters(Scene::Straps { slot: gear.slot() });
+            shoots(&mut world, format!("e{k}"), false, 90);
+        }
+        world.enters(Scene::Free);
+        world.man.put(mole::place::Place::Den, vec2(1.0, -2.2), 0.8);
+        shoots(&mut world, "f0".into(), false, 90);
         return;
     }
     // `crate:1` looks at the crate, as he gets more used to it, and at each of the four.

@@ -1,6 +1,5 @@
 //! Where he is put is where he can walk on from.
 
-use engine::prelude::*;
 use mole::calls::AT_PHONES;
 use mole::flesh::AT_BENCH;
 use mole::night::{BED, CRATE, GIN, STOOL};

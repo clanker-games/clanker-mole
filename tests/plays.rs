@@ -21,7 +21,7 @@ fn plays(world: &mut World, player: &mut Player, most: u32) -> String {
             return format!("{:?}", world.run.end.expect("it ended somehow"));
         }
     }
-    panic!("{:?} is still at it after {most} steps: night {}, {} hours, {:?} in {:?} at {:?}, {:?}", player.kind, world.run.night, world.run.hours, world.scene, world.man.place, world.man.at, world.spot());
+    panic!("{:?} is still at it after {most} steps: night {}, {} hours, {:?} in {:?} at {:?}, {:?} case {:?} on {} cases {} path {:?}", player.kind, world.run.night, world.run.hours, world.scene, world.man.place, world.man.at, world.spot(), world.case().map(|c| c.id), world.case_on, world.run.cases, player.aims());
 }
 
 #[test]

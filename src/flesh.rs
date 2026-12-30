@@ -7,7 +7,7 @@ use engine::prelude::*;
 use crate::folk::{Way, Who};
 use crate::man::Doing;
 use crate::night::{Board, Button, Card, Scene};
-use crate::place::{M, Place, north};
+use crate::place::{CM, M, Place, north};
 use crate::rules::{Gear, Place as Holds, Slot, Worst};
 use crate::{Event, USE, World, street, words};
 
@@ -17,7 +17,7 @@ pub const AT_BENCH: Vec2 = north(2.7, 1.62);
 const WEST: f32 = std::f32::consts::PI;
 const SOUTH: f32 = std::f32::consts::FRAC_PI_2;
 /// Where he stands to be looked at.
-const SEEN: Vec2 = north(0.05, 3.05);
+const SEEN: Vec2 = north(0.05, 3.3);
 
 /// The hours of the great job, the seconds of each, and those until it is dark and quiet.
 const HOURS: f32 = 5.0;
@@ -51,7 +51,7 @@ impl World {
     }
 
     /// A night with a place empty: he can buy something cheap for it, or go without.
-    fn limps_on(&mut self) {
+    pub fn limps_on(&mut self) {
         if self.run.can_stand_in(&self.tuning.rules) {
             self.man.put(Place::Den, SEEN, SOUTH);
             return self.enters(Scene::Stand);
@@ -76,9 +76,12 @@ impl World {
         }
     }
 
-    fn shows_place(&mut self, slot: Slot) {
+    pub fn shows_place(&mut self, slot: Slot) {
         self.man.put(Place::Den, SEEN, SOUTH);
         self.man.is_made(&self.run);
+        if slot == Slot::Hand && self.run.place(slot) == Holds::Bare {
+            self.man.begins(Doing::Feels);
+        }
         self.enters(Scene::Shows { slot });
     }
 
@@ -87,7 +90,9 @@ impl World {
         if card == Card::Doctor {
             let slot = self.fits.take().unwrap_or(Slot::Hand);
             self.shows_place(slot);
-            self.folk = vec![street::stands(Who::Baker, SEEN + vec2(-0.95, 0.12), 0.1, Way::Waits)];
+            // Where he hides nothing of what he did.
+            let (at, faces) = if slot == Slot::Hand { (vec2(-0.95, 0.5), -0.5) } else { (vec2(-0.95, -0.42), 0.55) };
+            self.folk = vec![street::stands(Who::Baker, SEEN + at, faces, Way::Waits)];
             return;
         }
         // Under the rock: what it took.
@@ -122,6 +127,7 @@ impl World {
                 if !(on && self.since > 1.3) {
                     return;
                 }
+                self.man.begins(Doing::Walks);
                 if !self.evening {
                     self.enters(Scene::Free);
                 } else if self.run.place(slot) == Holds::Bare && self.run.gone == 0 {
@@ -361,8 +367,10 @@ impl World {
     pub fn flesh_shot(&self) -> Option<((Vec3, Vec3), bool)> {
         let at = |x: f32, y: f32, z: f32| self.before(x, y).at_height(z);
         let slot_shot = |slot: Slot| match slot {
-            Slot::Hand => (at(0.95, 1.75, 1.5), at(0.12, 0.0, 1.12)),
-            Slot::Legs => (at(-0.75, 2.35, 1.1), at(0.0, 0.0, 0.72)),
+            // An empty sleeve is a small thing: from near.
+            Slot::Hand if self.run.place(slot) == Holds::Bare && matches!(self.scene, Scene::Shows { .. }) => (at(1.0, 1.35, 1.6), at(0.12, 0.1, 1.2)),
+            Slot::Hand => (at(1.6, 1.3, 1.45), at(0.12, 0.0, 1.16)),
+            Slot::Legs => (at(-0.75, 2.72, 1.15), at(0.0, 0.0, 0.8)),
             Slot::Heart => (at(0.35, 1.7, 1.5), at(0.0, 0.0, 1.22)),
             Slot::Eye => (at(0.5, 1.15, 1.62), at(0.0, 0.05, 1.56)),
         };
@@ -414,7 +422,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
         Scene::Shows { .. } | Scene::Stand | Scene::Bench | Scene::Straps { .. } => {
             // A work lamp on him, and nothing on the rest.
             d.lamp(world.before(0.75, 1.25).at_height(2.05) * M, 4.2 * M, Color::rgb(255, 216, 160)).strength(3.6);
-            d.lamp(world.before(-1.0, 0.7).at_height(1.1) * M, 2.6 * M, Color::rgb(150, 176, 190)).strength(1.6);
+            d.lamp(world.before(-0.5, 1.5).at_height(1.0) * M, 2.4 * M, Color::rgb(150, 176, 190)).strength(1.1);
         }
         Scene::Buyer => {
             d.lamp(vec3(0.2, -2.1, 2.1) * M, 4.0 * M, Color::rgb(250, 200, 134)).strength(3.0);
@@ -424,6 +432,17 @@ pub fn draw(d: &mut DrawList, world: &World) {
     if matches!(world.scene, Scene::Shows { .. } | Scene::Buyer) {
         for one in &world.folk {
             crate::draw::someone(d, one, 0.0);
+            if matches!(world.scene, Scene::Shows { .. }) {
+                // The doctor's: a round mirror on a band, and a bag at his feet.
+                let head = one.person.joints(&one.who.build()).bones(&one.who.build())[2];
+                let on = |x: f32, y: f32, up: f32| head.at + head.turn.apply(vec3(x, y, up) * CM);
+                d.block(on(1.0, 0.0, 24.0), vec3(22.5, 20.0, 2.4) * CM, Color::rgb(38, 34, 32)).orient(head.turn);
+                d.block(on(13.0, 0.0, 26.0), vec3(1.6, 8.0, 8.0) * CM, Color::rgb(210, 220, 216)).orient(head.turn);
+                d.block(on(13.6, 0.0, 26.0), vec3(1.6, 2.2, 2.2) * CM, Color::rgb(20, 20, 22)).orient(head.turn);
+                let bag = one.at + vec2(-0.1, 0.55);
+                d.block(bag.at_height(0.14) * M, vec3(0.42, 0.2, 0.26) * M, Color::rgb(44, 32, 28));
+                d.block(bag.at_height(0.3) * M, vec3(0.16, 0.04, 0.06) * M, Color::rgb(150, 122, 70));
+            }
         }
     }
     if matches!(world.scene, Scene::Deep | Scene::Roof) {
@@ -443,17 +462,17 @@ fn deep(d: &mut DrawList, world: &World) {
         let at = vec3((hash(k * 5 + 2) - 0.5) * 1.9, face - 0.3 - 2.6 * hash(k * 5 + 3), 2.1 - 4.9 * time * time);
         if at.z > 0.03 {
             let wide = 0.02 + 0.05 * hash(k * 5 + 4) * strains;
-            d.block(at * M, vec3(wide, wide, wide * 0.8) * M, Color::rgb(112, 96, 74)).orient(Turn3::about_z(time * 6.0 + k as f32)).no_shadow();
+            d.solid("clod_0", at * M).orient(Turn3::about_z(time * 6.0 + k as f32)).scale(wide * 9.0);
         }
     }
     // Two props over him bend as they take the weight.
     for (k, x) in [-0.92, 0.92].into_iter().enumerate() {
         let lean = 0.1 * strains * strains * if k == 0 { 1.0 } else { -1.0 };
         let turn = Turn3::about(vec3(0.0, 1.0, 0.0), lean);
-        d.block(vec3(x, face - 1.35, 1.0) * M, vec3(0.15, 0.15, 2.0) * M, Color::rgb(92, 72, 48)).orient(turn);
+        d.block(vec3(x, face - 1.35, 1.0) * M, vec3(0.15, 0.15, 2.0) * M, Color::rgb(60, 47, 33)).orient(turn);
     }
     let sag = 0.14 * strains * strains;
-    d.block(vec3(0.0, face - 1.35, 1.98 - sag) * M, vec3(2.0, 0.2, 0.16) * M, Color::rgb(80, 62, 42));
+    d.block(vec3(0.0, face - 1.35, 1.98 - sag) * M, vec3(2.0, 0.2, 0.16) * M, Color::rgb(54, 42, 30));
     if world.scene == Scene::Roof {
         // It takes a third of a second to come down.
         for k in 0..34 {
@@ -462,12 +481,12 @@ fn deep(d: &mut DrawList, world: &World) {
             let at = vec3((hash(k * 9 + 1) - 0.5) * 2.0, face - 0.35 - 2.0 * hash(k * 9 + 2), 2.5 + (rests - 2.5) * falls * falls);
             let wide = 0.2 + 0.32 * hash(k * 9 + 3);
             let turn = Turn3::about_z(hash(k * 9 + 4) * 6.0) * Turn3::about(vec3(1.0, 0.0, 0.0), hash(k * 9 + 5) * 2.0);
-            d.block(at * M, vec3(wide, wide * 0.8, wide * 0.7) * M, Color::rgb(92, 82, 68)).orient(turn);
+            d.solid("clod_0", at * M).orient(turn).scale(wide * 11.0);
         }
     }
     // The one lamp flickers with it.
     let out = strains > 0.5 && hash(world.tick / 4) < strains * 0.4;
-    if !out && !(world.scene == Scene::Roof && world.since > 0.35) {
-        d.lamp(vec3(0.75, face - 1.9, 1.7) * M, 4.6 * M, Color::rgb(250, 186, 104)).strength(3.4);
+    if !out && !(world.scene == Scene::Roof && world.since > 0.5) {
+        d.lamp(vec3(0.55, face - 0.95, 1.75) * M, 3.4 * M, Color::rgb(236, 170, 92)).strength(2.1);
     }
 }

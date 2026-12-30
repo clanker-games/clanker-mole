@@ -145,7 +145,7 @@ pub const CASES: [Staged; 6] = [
             },
             Said {
                 id: "shelter",
-                button: "Cut the heat to the night shelter instead, on the coldest night",
+                button: "Cut the heat to the night shelter instead",
                 after: "Down the road a row of warm windows goes dark.",
                 well: "They burned the benches, and slept in one heap. Everyone woke up.",
                 badly: "It was a very cold night. Not everyone woke up.",

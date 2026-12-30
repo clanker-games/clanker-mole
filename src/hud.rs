@@ -57,9 +57,9 @@ fn tired(d: &mut DrawList, fatigue: f32) {
 /// Half of what he had with two eyes is dark, or a part of it with something in the hole.
 fn one_eye(d: &mut DrawList, lack: f32) {
     let wide = 214.0 * lack;
-    for step in 0..6 {
-        let x = wide * (1.0 - step as f32 * 0.13);
-        d.polygon(&[vec2(0.0, 0.0), vec2(x + 26.0 * lack, 0.0), vec2(x, H * 0.5), vec2(x + 26.0 * lack, H), vec2(0.0, H)], Color::rgba(3, 3, 4, 104));
+    for step in 0..12 {
+        let x = wide * (1.0 - step as f32 * 0.06);
+        d.polygon(&[vec2(0.0, 0.0), vec2(x + 26.0 * lack, 0.0), vec2(x, H * 0.5), vec2(x + 26.0 * lack, H), vec2(0.0, H)], Color::rgba(3, 3, 4, 62));
     }
 }
 
@@ -453,7 +453,9 @@ pub fn draw(d: &mut DrawList, world: &World) {
     } else {
         tired(d, mood.fatigue);
         if world.kept.opened && !matches!(world.scene, Scene::Deep | Scene::Roof | Scene::Buyer) {
-            one_eye(d, world.run.lack(Slot::Eye));
+            // Beside a board he would not be seen at all.
+            let beside = matches!(world.scene, Scene::Stand | Scene::Bench | Scene::Straps { .. });
+            one_eye(d, world.run.lack(Slot::Eye) * if beside { 0.5 } else { 1.0 });
         }
     }
     if world.dark > 0.0 {
@@ -500,10 +502,14 @@ pub fn draw(d: &mut DrawList, world: &World) {
             let share = ((world.since - 0.35) * 1.6).clamp(0.0, 1.0);
             let color = if loss { WORSE } else { AMBER };
             if share > 0.0 {
-                let (hand, y) = if loss { (&HUGE, 26.0) } else { (&TITLE, 30.0) };
-                let x = (W - hand.wide(head)) / 2.0;
-                d.round_rect(Rect::new(x - 12.0, y - 9.0, hand.wide(head) + 24.0, if loss { 38.0 } else { 27.0 }), 3.0, faded(BACK, share));
-                hand.print(d, vec2(x, y), head, faded(color, share), "hud");
+                // In the corner over the screens, so that nothing is between us and him.
+                let (hand, tall) = if loss { (&HUGE, 32.0) } else { (&TITLE, 20.0) };
+                let lines = hand.wrap(head, 215.0);
+                let wide = lines.iter().map(|line| hand.wide(line)).fold(0.0, f32::max);
+                d.round_rect(Rect::new(8.0, 8.0, wide + 20.0, lines.len() as f32 * tall + 12.0), 3.0, faded(BACK, share));
+                for (k, line) in lines.iter().enumerate() {
+                    hand.print(d, vec2(18.0, 17.0 + tall * k as f32), line, faded(color, share), "hud");
+                }
             }
             if world.since > 1.0 {
                 saying(d, "", &text, 336.0);

@@ -58,7 +58,7 @@ fn hold(input: &mut Input, act: Act) {
 
 /// A way from `from` to within `near` of `to`, over the ground that is open.
 pub fn way(place: Place, from: Vec2, to: Vec2, near: f32, dug: f32, folk: &[Vec2]) -> Option<Vec<Vec2>> {
-    let (w, h, low) = (90_i32, 330_i32, vec2(-9.0, -34.0));
+    let (w, h, low) = (90_i32, 330_i32, vec2(-8.9, -33.9));
     let at = |k: i32| low + vec2((k % w) as f32, (k / w) as f32) * CELL;
     let of = |at: Vec2| ((at.y - low.y) / CELL).round() as i32 * w + ((at.x - low.x) / CELL).round() as i32;
     let start = of(from);
@@ -94,6 +94,13 @@ pub fn way(place: Place, from: Vec2, to: Vec2, near: f32, dug: f32, folk: &[Vec2
         }
     }
     None
+}
+
+/// The one button that does everything, held.
+pub fn use_held() -> Input {
+    let mut input = Input::NONE;
+    hold(&mut input, USE);
+    input
 }
 
 /// Which button of a place at the bench he would press: the first thing for one that has
@@ -325,6 +332,11 @@ impl Player {
             _ if world.tick.is_multiple_of(24) => hold(input, SWIPE),
             _ => {}
         }
+    }
+
+    /// Where he is on his way to, for whoever wonders why he is not there.
+    pub fn aims(&self) -> (Option<Vec2>, usize, Option<Vec2>) {
+        (self.to, self.path.len(), self.path.first().copied())
     }
 
     /// Whether the game waits for nobody any more: the run is over.

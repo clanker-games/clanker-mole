@@ -675,7 +675,7 @@ impl World {
         match self.scene {
             Scene::Card(_) => 1.0,
             Scene::Sleeps | Scene::Falls { .. } => 1.0,
-            Scene::Roof if self.since > 0.35 => 1.0,
+            Scene::Roof if self.since > 0.62 => 1.0,
             _ => 0.0,
         }
     }

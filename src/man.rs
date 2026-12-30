@@ -34,6 +34,8 @@ pub enum Doing {
     Takes,
     /// A receiver at his ear.
     Listens,
+    /// His right hand goes to where his left arm was.
+    Feels,
     /// On the ground, limp.
     Down,
 }
@@ -233,6 +235,7 @@ impl Man {
             Doing::Hurt { from } => man.hurts(from, self.time),
             Doing::Takes => takes(&man, self.time, false),
             Doing::Listens => takes(&man, self.time.min(1.9), true),
+            Doing::Feels => feels(&man, self.time),
             Doing::Down => man.goes(&self.person, self.limps),
         };
         let mut hold = hold;
@@ -310,6 +313,7 @@ pub fn wrapped(angle: f32) -> f32 {
 /// The numbers of the moves that are this game's own: the mole men's go up to 8.
 const CLIMBS: u32 = 20;
 const TAKES: u32 = 22;
+const FEELS: u32 = 23;
 
 /// On a ladder, `up` meters over its foot: hand after hand on rungs 34 cm apart.
 fn climbs(man: &Body, up: f32, down: bool) -> Hold {
@@ -335,6 +339,26 @@ fn climbs(man: &Body, up: f32, down: bool) -> Hold {
         pose.knees[side] = vec3(1.0, sign * 0.5, 0.0);
     }
     Hold::new(CLIMBS, pose).over(14)
+}
+
+/// He lifts what is left of his arm, looks at it, and feels for the rest.
+fn feels(man: &Body, time: f32) -> Hold {
+    let (b, cm) = (&man.build, man.cm);
+    let x = ((time - 0.3) / 1.1).clamp(0.0, 1.0);
+    let share = x * x * (3.0 - 2.0 * x);
+    let mut pose = Pose::trunk(b, vec3(0.0, 0.0, b.stands() - 1.5 * cm), 0.1, 0.0);
+    pose.look(0.42 * share, -0.75 * share);
+    for side in 0..2 {
+        let sign = if side == 0 { -1.0 } else { 1.0 };
+        pose.step(b, side, vec3(-sign * 4.0 * cm, sign * 11.0 * cm, 0.0), 0.0, 0.15);
+        pose.knees[side] = vec3(1.0, sign * 0.15, 0.0);
+        pose.arm(b, side, 0.1, 0.12, 0.4, 0.1);
+    }
+    let (left, right) = (pose.hands[0], pose.hands[1]);
+    pose.reach(0, left + (vec3(34.0, -46.0, 112.0) * cm - left) * share, vec3(0.2, -1.0, -0.6));
+    let trembles = trig::sin(time * 9.0) * 0.6 * share;
+    pose.reach(1, right + (vec3(30.0, -20.0, 101.0 + trembles) * cm - right) * share, vec3(-0.2, 1.0, -0.9));
+    Hold::new(FEELS, pose).on_feet().over(12)
 }
 
 /// The right hand goes to the table, then to his mouth, and then down in front of him.
