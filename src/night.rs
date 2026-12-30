@@ -792,6 +792,7 @@ impl World {
         } else if self.tram.is_none_or(|tram| tram.at < 0.0) {
             self.man.turns_view(input, &self.tuning);
             self.man.walks(input, &self.tuning, 0.0);
+            self.goes_round(0.0);
         } else {
             self.man.heads(Vec2::ZERO, 0.0);
         }
@@ -822,6 +823,7 @@ impl World {
         if self.man.doing == Doing::Walks {
             let dug = self.dug();
             self.man.walks(input, &self.tuning, dug);
+            self.goes_round(dug);
         }
         let Some((spot, line)) = spot else { return };
         if !(pressed.held(USE) || pressed.a) {
@@ -850,13 +852,7 @@ impl World {
             Spot::Chair => {
                 let roll = self.rng.f32();
                 self.run.watches(&r, roll);
-                if let Some(later) = self.run.due() {
-                    let case = words::case(&later.case);
-                    let cast = if later.seen == Some(true) { case.badly } else { case.well };
-                    self.folk = cast.iter().map(|&(who, at, faces, way)| street::stands(who, at, faces, way)).collect();
-                }
-                self.man.begins(Doing::Sits { up: false });
-                self.enters(Scene::Watch);
+                self.sits_to_watch();
             }
             Spot::Stove => {
                 self.run.stays_home(&r);
@@ -872,6 +868,26 @@ impl World {
                     self.run.rests(&r);
                 }
                 self.enters(Scene::Sleeps);
+            }
+        }
+    }
+
+    /// Sits down to what the camera has seen: those who are in it stand where they stood.
+    pub fn sits_to_watch(&mut self) {
+        if let Some(later) = self.run.due() {
+            let case = words::case(&later.case);
+            let cast = if later.seen == Some(true) { case.badly } else { case.well };
+            self.folk = cast.iter().map(|&(who, at, faces, way)| street::stands(who, at, faces, way)).collect();
+        }
+        self.man.begins(Doing::Sits { up: false });
+        self.enters(Scene::Watch);
+    }
+
+    /// People in the street are not walked through.
+    fn goes_round(&mut self, dug: f32) {
+        if self.man.place == Place::Street {
+            for one in &self.folk {
+                self.man.gives_way(one.at, dug);
             }
         }
     }

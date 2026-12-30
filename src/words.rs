@@ -58,7 +58,7 @@ pub const CASES: [Staged; 7] = [
         shot: (at(-2.3, 1.0, 1.7), at(-4.5, 2.75, 1.05)),
         lens: (at(-1.2, 6.4, 3.6), at(-4.6, 2.6, 0.6)),
         cast: &[(Who::Boy, north(-4.3, 3.45), SOUTH - 0.1, Way::Plain)],
-        well: &[(Who::Boy, north(-5.6, 3.9), 0.2, Way::Slumps), (Who::Baker, north(-4.4, 4.2), 2.9, Way::Waits)],
+        well: &[(Who::Boy, north(-5.6, 3.9), 0.2, Way::Slumps), (Who::Baker, north(-5.1, 2.6), 2.0, Way::Waits)],
         badly: &[(Who::Guard, north(-4.4, 3.9), 2.4, Way::Waits), (Who::Guard, north(-5.2, 2.9), -0.9, Way::Plain)],
         tells: &["A street boy has followed you home.", "He heard your handler on the radio. He knows what you are."],
         said: &[
@@ -132,7 +132,7 @@ pub const CASES: [Staged; 7] = [
         shot: (at(2.3, -6.7, 1.75), at(5.3, -7.9, 1.2)),
         lens: (at(1.6, -5.2, 3.6), at(6.0, -9.0, 1.0)),
         cast: &[(Who::Guard, north(5.5, -7.5), 2.2, Way::Waits)],
-        well: &[(Who::Woman, north(5.2, -8.6), 2.8, Way::Plain), (Who::Clerk, north(4.6, -7.9), 0.9, Way::Talks)],
+        well: &[(Who::Woman, north(5.2, -8.6), 2.8, Way::Plain), (Who::Clerk, north(5.3, -9.7), -1.2, Way::Talks)],
         badly: &[(Who::Woman, north(5.7, -8.0), WEST, Way::Slumps), (Who::Guard, north(4.9, -8.9), -0.7, Way::Plain)],
         tells: &["The Works wants the hospital's power tonight, for its machines.", "Some of that power keeps people on the ward breathing."],
         said: &[
@@ -243,7 +243,7 @@ pub const CASES: [Staged; 7] = [
         shot: (at(0.75, 5.15, 1.5), at(-1.5, 4.0, 1.12)),
         lens: (at(1.2, 12.4, 3.8), at(5.2, 16.0, 0.8)),
         cast: &[],
-        well: &[(Who::Clerk, north(5.0, 15.9), 2.4, Way::Talks), (Who::Guard, north(4.2, 15.2), -0.6, Way::Plain)],
+        well: &[(Who::Clerk, north(5.0, 15.9), 2.4, Way::Talks), (Who::Guard, north(3.6, 16.6), 0.1, Way::Plain)],
         badly: &[(Who::Docker, north(5.2, 15.8), 2.6, Way::Bound), (Who::Docker, north(4.6, 16.5), 2.4, Way::Bound), (Who::Guard, north(3.9, 15.2), -0.7, Way::Waits)],
         tells: &["You have a judge on tape, taking money from the Works.", "Your handler wants it, and so does the Works."],
         said: &[

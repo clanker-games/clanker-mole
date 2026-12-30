@@ -1,12 +1,16 @@
-//! The game: its assets folder is its asset list, and the world clears the
-//! canvas with the tuning's color on every frame.
+//! The game as the engine sees it: its files, its screens and its saves.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use engine::assets::check_folder;
 use engine::parts::check_gpu;
 use engine::prelude::*;
-use mole::{Tuning, World};
+use mole::letters::{Line, read};
+use mole::night::Scene;
+use mole::{Event, Tuning, World};
+
+use crate::player::{KINDS, Player};
 
 #[test]
 fn the_assets_folder_is_the_asset_list_and_it_loads() {
@@ -16,42 +20,100 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
     }
 }
 
-#[test]
-fn the_world_clears_the_canvas_with_the_tuning_s_color() {
-    let tuning = Tuning::default();
-    let bg = tuning.bg_color;
-    let script = Script::parse_inline("right:30 a:30").expect("a valid inline script");
-    let run = Run::<World>::new(1, tuning, script);
-    let mut runner = run.runner();
-    runner.run_to(run.end());
-    let world = runner.into_state();
-
-    let mut list = DrawList::new();
-    world.draw(&mut list);
-    let ops: Vec<&Op> = list.commands().iter().map(|command| &command.op).collect();
-    assert_eq!(ops, [&Op::Clear { color: bg }]);
-
-    let frame = render(&world, Overlay::Off);
-    for y in 0..CANVAS_H {
-        for x in 0..CANVAS_W {
-            assert_eq!(frame.pixel(x, y), bg, "pixel {x},{y}");
-        }
-    }
+/// What is on the screen, near enough to look at one of each: the scene, the case or the
+/// card, and the button he is at.
+fn screen(world: &World) -> String {
+    let scene = match world.scene {
+        Scene::Case => format!("{:?} {} {}", world.scene, world.run.cases, world.pick),
+        Scene::After { .. } => format!("After {} {:?}", world.after_case, world.last),
+        Scene::Free => format!("Free {:?} {:?} {:?}", world.man.place, world.spot(), world.goal().is_some()),
+        Scene::Watch => format!("Watch {} {:?}", world.on_tube(), world.run.due().map(|later| (&later.case, &later.id, later.seen))),
+        scene => format!("{scene:?} {}", world.pick),
+    };
+    format!("{scene} {}", (world.since > 1.2) as u8)
 }
 
-/// A game in 3D is drawn by the GPU in its window. Once the game has scenes,
-/// give the script what brings each kind of screen up.
-#[test]
-fn every_frame_with_a_scene_is_drawn_on_the_gpu() {
-    let script = Script::parse_inline("wait:30 right:30 a:30 start:30").expect("a valid script");
-    let run = Run::<World>::new(1, Tuning::default(), script);
-    let mut runner = run.runner();
-    for frame in 0..=run.end() {
-        runner.run_to(frame);
-        let mut list = DrawList::new();
-        runner.state().draw(&mut list);
-        if let Err(why) = check_gpu::<World>(&list) {
-            panic!("frame {frame}: {why}");
+/// What is wrong with the lines on a picture: one goes off it, or lies on another.
+fn faults(lines: &[Line]) -> Option<String> {
+    let (w, h) = (World::CANVAS_SIZE.0 as f32, World::CANVAS_SIZE.1 as f32);
+    for (k, line) in lines.iter().enumerate() {
+        let on = line.on;
+        if on.x < 0.0 || on.y < 0.0 || on.right() > w || on.bottom() > h {
+            return Some(format!("\"{}\" goes off the picture: {on:?}", line.text));
         }
+        for other in &lines[..k] {
+            let a = other.on;
+            let (x, y) = (on.right().min(a.right()) - on.x.max(a.x), on.bottom().min(a.bottom()) - on.y.max(a.y));
+            if x > 0.5 && y > 0.5 {
+                return Some(format!("\"{}\" lies on \"{}\"", line.text, other.text));
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn every_screen_is_drawn_on_the_gpu_and_can_be_read() {
+    let all: Vec<_> = (KINDS.into_iter())
+        .map(|kind| {
+            std::thread::spawn(move || {
+                let seed = 2 + kind as u64;
+                let mut world = World::new(seed, Tuning::default());
+                let mut player = Player::new(kind, seed);
+                player.reads = 1.5;
+                let (mut seen, mut faulty) = (BTreeSet::new(), BTreeSet::new());
+                let mut events = Vec::new();
+                while world.kept.falls < 1 || !matches!(world.scene, Scene::Dusk) {
+                    let input = player.input(&world);
+                    events.clear();
+                    world.step(&input, &mut events);
+                    if !seen.insert(screen(&world)) {
+                        continue;
+                    }
+                    let mut list = DrawList::new();
+                    world.draw(&mut list);
+                    if let Err(why) = check_gpu::<World>(&list) {
+                        panic!("{}: {why}", screen(&world));
+                    }
+                    let lines = read(&list, "hud");
+                    // Only what the picture alone tells has no words on it.
+                    let silent = matches!(world.scene, Scene::Points | Scene::Falls { .. } | Scene::Sleeps | Scene::Card(_)) || world.since < 0.5;
+                    assert!(silent || lines.len() > 1, "{}: {lines:?}", screen(&world));
+                    if let Some(fault) = faults(&lines) {
+                        faulty.insert(format!("{}: {fault}", screen(&world)));
+                    }
+                }
+                (seen, faulty)
+            })
+        })
+        .collect();
+    let (mut seen, mut faulty) = (BTreeSet::new(), BTreeSet::new());
+    for one in all {
+        let (some, wrong) = one.join().expect("every screen is drawn");
+        seen.extend(some);
+        faulty.extend(wrong);
+    }
+
+    assert!(seen.len() > 200, "only {} screens were seen", seen.len());
+    assert!(faulty.is_empty(), "{} faults:\n{}", faulty.len(), faulty.into_iter().collect::<Vec<_>>().join("\n"));
+}
+
+#[test]
+fn a_night_goes_on_from_its_save_as_it_would_have() {
+    let mut world = World::new(9, Tuning::default());
+    let mut player = Player::new(KINDS[4], 9);
+    let mut events = Vec::new();
+    let mut nights = 0;
+    while nights < 9 {
+        let input = player.input(&world);
+        events.clear();
+        world.step(&input, &mut events);
+        let Some(night) = events.iter().find(|event| World::saves(event)) else { continue };
+        let save = world.save().expect("there is a night to save");
+        let again = World::load(9, Tuning::default(), &save).expect("it loads");
+        assert_eq!((&again.run, &again.kept, again.scene), (&world.run, &world.kept, world.scene), "{night:?}");
+        assert_eq!(again.save(), Some(save), "the same save again");
+        assert!(matches!(night, Event::Night { .. }));
+        nights += 1;
     }
 }

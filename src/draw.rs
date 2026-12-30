@@ -109,7 +109,7 @@ fn light(d: &mut DrawList, camera: Camera3, place: Place, mood: Mood) {
             .scene(camera)
             .light(vec3(0.5, 0.8, 0.3))
             .soft()
-            .tint(Color::rgba(56, 66, 58, 90), red(Color::rgba(25, 31, 28, 112), 0.6))
+            .tint(Color::rgba(80, 94, 84, 96), red(Color::rgba(42, 52, 47, 112), 0.6))
             .haze(gray(Color::rgba(48, 54, 47, 242)), 6.0 * M, 88.0 * M)
             .sky(gray(Color::rgb(24, 28, 26)), gray(Color::rgb(50, 56, 49))),
         Place::Den => d

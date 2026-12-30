@@ -65,6 +65,9 @@ pub const DESK: f32 = 82.0;
 pub const LADDER_TIME: f32 = 1.7;
 pub const LADDER_HIGH: f32 = 2.35;
 
+/// How far down he looks as he sets out: his feet and the road before them are seen.
+const PITCH: f32 = 0.2;
+
 impl Man {
     pub fn new(place: Place, at: Vec2, faces: f32) -> Man {
         let man = body();
@@ -81,7 +84,7 @@ impl Man {
             limps: 0.0,
             person: Person::new(&man.build, &man.walk(0.0), feet, faces),
             yaw: faces,
-            pitch: 0.15,
+            pitch: PITCH,
             back: 2.4,
             goes_by: faces,
         }
@@ -91,7 +94,7 @@ impl Man {
     pub fn put(&mut self, place: Place, at: Vec2, faces: f32) {
         (self.place, self.at, self.faces, self.yaw, self.up, self.vel) = (place, at, faces, faces, 0.0, Vec2::ZERO);
         self.goes_by = faces;
-        self.pitch = 0.15;
+        self.pitch = PITCH;
         if self.person.limp.is_some() {
             return self.stands_up(at, faces);
         }
@@ -139,6 +142,17 @@ impl Man {
         let pace = if input.held(HURRY) { tuning.hurry } else { tuning.pace } * slow;
         let to = if to.length() > 0.0 { to.normalized() * pace } else { to };
         self.heads(to, dug);
+    }
+
+    /// Goes round one who stands in his way.
+    pub fn gives_way(&mut self, to: Vec2, dug: f32) {
+        let off = self.at - to;
+        let far = off.length();
+        if (0.01..0.6).contains(&far) {
+            // Past them a little to the side, so he is not held up by one right before him.
+            let away = off * (1.0 / far) + self.vel.perpendicular() * 0.12;
+            self.at = self.place.go(self.at, away * ((0.6 - far) * 0.35), dug);
+        }
     }
 
     /// Goes on at `to`, in meters a second, with a little weight.
@@ -229,12 +243,14 @@ impl Man {
         }
         let (shoulder, back) = self.eye_line();
         let (sin, cos) = trig::sin_cos(self.pitch);
-        let high = self.place.floor(self.at) + self.up + 1.58;
+        // With a wall close behind him the eye goes up over his hat instead.
+        let over = (1.5 - self.back).max(0.0) * 0.55;
+        let high = self.place.floor(self.at) + self.up + 1.58 + over;
         let near = (shoulder * M).at_height(high * M);
         let from = near + (back * (self.back * cos * M)).at_height((self.back * sin + 0.12) * M);
         let from = vec3(from.x, from.y, from.z.clamp(0.3 * M, 4.6 * M));
         let ahead = back * -cos;
-        let at = near + vec3(ahead.x, ahead.y, -sin) * (6.0 * M);
+        let at = near + vec3(ahead.x, ahead.y, -sin - over * 0.22) * (6.0 * M);
         Camera3::look(from, at).angle(tuning.view_angle).near(0.05 * M)
     }
 }

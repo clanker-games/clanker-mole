@@ -387,7 +387,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
         spends = o.hours;
     }
     let plays = !matches!(world.scene, Scene::Points | Scene::Tape | Scene::Claws | Scene::Gauge { .. } | Scene::Falls { .. } | Scene::Pick);
-    if plays {
+    if plays && !world.on_tube() {
         gauge(d, world, foot, 4, turns);
         hours(d, world, spends);
     }

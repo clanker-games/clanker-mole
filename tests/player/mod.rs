@@ -55,7 +55,7 @@ fn hold(input: &mut Input, act: Act) {
 }
 
 /// A way from `from` to within `near` of `to`, over the ground that is open.
-pub fn way(place: Place, from: Vec2, to: Vec2, near: f32, dug: f32) -> Option<Vec<Vec2>> {
+pub fn way(place: Place, from: Vec2, to: Vec2, near: f32, dug: f32, folk: &[Vec2]) -> Option<Vec<Vec2>> {
     let (w, h, low) = (90_i32, 330_i32, vec2(-9.0, -34.0));
     let at = |k: i32| low + vec2((k % w) as f32, (k / w) as f32) * CELL;
     let of = |at: Vec2| ((at.y - low.y) / CELL).round() as i32 * w + ((at.x - low.x) / CELL).round() as i32;
@@ -83,8 +83,8 @@ pub fn way(place: Place, from: Vec2, to: Vec2, near: f32, dug: f32) -> Option<Ve
                 continue;
             }
             let there = at(next);
-            // With a little room to each side, but for what he already stands by.
-            let open = place.open(there, dug);
+            // Round people, but for one he already stands by.
+            let open = place.open(there, dug) && !folk.iter().any(|one| one.distance(there) < 0.6 && one.distance(there) < one.distance(from));
             if open {
                 came[next as usize] = k;
                 queue.push_back(next);
@@ -151,7 +151,8 @@ impl Player {
         if self.to != Some(to) || self.stuck > 90 {
             self.to = Some(to);
             self.stuck = 0;
-            self.path = way(man.place, man.place.nearest(man.at, world.dug()), to, near, world.dug()).unwrap_or_else(|| panic!("no way to {to:?} from {:?} {:?}", man.place, man.at));
+            let folk: Vec<Vec2> = if man.place == Place::Street { world.folk.iter().map(|one| one.at).collect() } else { Vec::new() };
+            self.path = way(man.place, man.place.nearest(man.at, world.dug()), to, near, world.dug(), &folk).unwrap_or_else(|| panic!("no way to {to:?} from {:?} {:?}", man.place, man.at));
             self.rests = 2;
         }
         while self.path.len() > 1 && man.at.distance(self.path[0]) < 0.3 {

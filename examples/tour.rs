@@ -55,6 +55,22 @@ fn main() {
         picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_claws.png", args[2]));
         return;
     }
+    // `watches:1` looks at what each camera shows, well and badly.
+    if told("watches:").is_some() {
+        for (k, case) in world.tuning.cases.clone().iter().enumerate().take(6) {
+            for bad in [false, true] {
+                let choice = &case.choices[k % 3];
+                let (badly, well) = (choice.badly, choice.well);
+                world.run.pending = vec![mole::rules::Later { case: case.id.clone(), id: choice.id.clone(), night: 0, bad: 0.5, badly, well, seen: Some(bad) }];
+                world.sits_to_watch();
+                for _ in 0..220 {
+                    world.step(&Input::NONE, &mut Vec::new());
+                }
+                picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{k}{}.png", args[2], u8::from(bad)));
+            }
+        }
+        return;
+    }
     let mut was = (world.scene, world.man.place);
     let mut events = Vec::new();
     for tick in 0..(to * 60.0) as u32 {
