@@ -25,6 +25,14 @@ fn main() {
     if told("begin:").is_some() {
         tuning.begin = Begin::Night;
     }
+    match told("costs:").as_deref() {
+        Some("blurred") => tuning.costs = mole::Costs::Blurred,
+        Some("hidden") => tuning.costs = mole::Costs::Hidden,
+        _ => {}
+    }
+    if told("bars:").as_deref() == Some("home") {
+        tuning.bars = mole::Bars::Home;
+    }
     let (night, to, each) = (number("night:", 1.0) as i32, number("to:", 900.0), number("each:", 0.0));
     let last = number("last:", 99.0) as i32;
     let assets = Assets::of::<World>().unwrap_or_else(|errors| panic!("{:.1500}", format!("{errors:?}")));

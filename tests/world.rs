@@ -8,7 +8,7 @@ use engine::parts::check_gpu;
 use engine::prelude::*;
 use mole::letters::{Line, read};
 use mole::night::Scene;
-use mole::{Event, Tuning, World};
+use mole::{Bars, Costs, Event, Tuning, World};
 
 use crate::player::{KINDS, Player};
 
@@ -58,7 +58,10 @@ fn every_screen_is_drawn_on_the_gpu_and_can_be_read() {
         .map(|kind| {
             std::thread::spawn(move || {
                 let seed = 2 + kind as u64;
-                let mut world = World::new(seed, Tuning::default());
+                // Each way the bars and the costs can show is read by one of them.
+                let costs = [Costs::Plain, Costs::Blurred, Costs::Hidden][kind as usize % 3];
+                let bars = [Bars::Always, Bars::Home][kind as usize % 2];
+                let mut world = World::new(seed, Tuning { bars, costs, ..Tuning::default() });
                 let mut player = Player::new(kind, seed);
                 player.reads = 1.5;
                 let (mut seen, mut faulty) = (BTreeSet::new(), BTreeSet::new());

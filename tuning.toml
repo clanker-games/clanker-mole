@@ -17,6 +17,12 @@ hold = 0.85
 
 # Where a new game begins: "push", as a player does, or "night", on the first night.
 begin = "push"
+# Where the bars and their numbers show: "always", or "home", in his den alone. What
+# they do to the picture shows everywhere.
+bars = "always"
+# How a choice says what it costs: "plain", with its numbers, "blurred", with a mark or two or three, or
+# "hidden", with its hours alone.
+costs = "plain"
 
 # The rules, as the plan's scripted runs have them ("FINAL VERSION" of sim.py), and the
 # start of first_playable.py. `tests/rules.rs` replays nights of those runs, so a number

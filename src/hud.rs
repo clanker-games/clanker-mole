@@ -8,7 +8,8 @@ use crate::letters::{CARD, HUGE, Hand, SAID, SMALL, TITLE};
 use crate::night::{Board, Button, Card, LETTERS, Passes, Scene};
 use crate::place::M;
 use crate::rules::{Bar, End, Tone};
-use crate::{CANVAS_SIZE, World, words};
+use crate::place::Place;
+use crate::{Bars, CANVAS_SIZE, Costs, World, words};
 
 const W: f32 = CANVAS_SIZE.0 as f32;
 const H: f32 = CANVAS_SIZE.1 as f32;
@@ -149,7 +150,7 @@ fn hours(d: &mut DrawList, world: &World, spends: i32) {
 }
 
 /// What a button costs, in its own colors: worse is one, better the other.
-fn costs(d: &mut DrawList, at: Vec2, button: &Button, dim: f32) {
+fn costs(d: &mut DrawList, at: Vec2, button: &Button, dim: f32, how: Costs) {
     let Some(o) = &button.shown else { return };
     let mut x = at.x;
     let mut part = |text: String, color: Color| {
@@ -162,11 +163,16 @@ fn costs(d: &mut DrawList, at: Vec2, button: &Button, dim: f32) {
         n => format!("{n} hours"),
     }, INK);
     for (by, name) in [(o.anger, "anger"), (o.wounds, "wounds"), (o.fatigue, "fatigue"), (o.gloom, "gloom")] {
-        if by != 0 {
-            part(format!("{by:+} {name}"), if by > 0 { WORSE } else { BETTER });
+        if by == 0 || how == Costs::Hidden {
+            continue;
         }
+        let color = if by > 0 { WORSE } else { BETTER };
+        // A mark or two or three, by how much it is.
+        let marks = [1, 4, 8].into_iter().filter(|&from| by.abs() >= from).count();
+        let much = if how == Costs::Plain { format!("{by:+}") } else { if by > 0 { "+" } else { "-" }.repeat(marks) };
+        part(format!("{much} {name}"), color);
     }
-    if o.scrap != 0 {
+    if o.scrap != 0 && how != Costs::Hidden {
         part(format!("{:+} scrap", o.scrap), AMBER);
     }
 }
@@ -229,7 +235,7 @@ fn board(d: &mut DrawList, world: &World, board: &Board) {
         }
         line += 1.0;
         if button.shown.is_some() {
-            costs(d, vec2(x + 10.0, line), button, dim);
+            costs(d, vec2(x + 10.0, line), button, dim, world.tuning.costs);
             line += 11.0;
         }
         let color = match button.shown.as_ref().map(|o| o.tone) {
@@ -383,12 +389,16 @@ pub fn draw(d: &mut DrawList, world: &World) {
     let mut turns = [0; 4];
     let mut spends = 0;
     if let Some(o) = board_now.as_ref().and_then(|board| board.buttons.get(usize::from(world.pick))).filter(|button| button.shut.is_none()).and_then(|button| button.shown.as_ref()) {
-        turns = [o.anger, o.wounds, o.fatigue, o.gloom];
+        if world.tuning.costs == Costs::Plain {
+            turns = [o.anger, o.wounds, o.fatigue, o.gloom];
+        }
         spends = o.hours;
     }
     let plays = !matches!(world.scene, Scene::Points | Scene::Tape | Scene::Claws | Scene::Gauge { .. } | Scene::Falls { .. } | Scene::Pick);
     if plays && !world.on_tube() {
-        gauge(d, world, foot, 4, turns);
+        if world.tuning.bars == Bars::Always || world.man.place == Place::Den {
+            gauge(d, world, foot, 4, turns);
+        }
         hours(d, world, spends);
     }
     if let Some(board_now) = &board_now {

@@ -11,6 +11,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
-## Interface
-
-## Fixes
+- The first seven nights: the tram, the gauge, one street, your den and a tunnel to dig.
+- Seven choices, each held down before it counts, with what it costs on the button.
+- Nobody tells you how close they are to knowing you. Watch the street.
+- When you fall, one of three things stays for the next man.

@@ -50,9 +50,28 @@ pub struct Tuning {
     pub hurry: f32,
     pub hold: f32,
     pub begin: Begin,
+    pub bars: Bars,
+    pub costs: Costs,
     pub rules: Rules,
     pub cases: Vec<Case>,
     pub brutal: Choice,
+}
+
+/// Where the bars show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Bars {
+    Always,
+    Home,
+}
+
+/// How a choice says what it costs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Costs {
+    Plain,
+    Blurred,
+    Hidden,
 }
 
 /// Where a new game begins.
@@ -306,6 +325,7 @@ impl Game for World {
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
         AssetFile { name: "surfaces.txt", bytes: include_bytes!("../assets/surfaces.txt") },
+        AssetFile { name: "sounds.toml", bytes: include_bytes!("../assets/sounds.toml") },
         AssetFile { name: "street.mesh", bytes: include_bytes!("../assets/street.mesh") },
         AssetFile { name: "den.mesh", bytes: include_bytes!("../assets/den.mesh") },
         AssetFile { name: "tunnel.mesh", bytes: include_bytes!("../assets/tunnel.mesh") },
@@ -384,6 +404,57 @@ impl Game for World {
             draw::world(d, self);
         }
         hud::draw(d, self);
+    }
+
+    fn sound(event: &Event) -> Option<&'static str> {
+        Some(match event {
+            Event::Step { wet: true, .. } => "wet_step",
+            Event::Step { .. } => "step",
+            Event::Rung => "rung",
+            Event::Moved => "tick",
+            Event::Leans => "lean",
+            Event::Pressed => "press",
+            Event::Dead => "dead",
+            Event::Types => "key",
+            Event::Speaks => "voice",
+            Event::Radio => "radio",
+            Event::Tram => "tram_bell",
+            Event::Lever => "lever",
+            Event::Crash => "crash",
+            Event::Claws => "claws",
+            Event::Dies => "tube_dies",
+            Event::Door => "door",
+            Event::Digs => "dig",
+            Event::Drums => "steps_out",
+            Event::Swings => "swing",
+            Event::Winds => "wind_up",
+            Event::Hits => "hit",
+            Event::Blocks => "block",
+            Event::Dawn => "dawn",
+            Event::Night { .. } => return None,
+        })
+    }
+
+    fn voices(&self, _seat: u32, voices: &mut Voices) {
+        // Every voice is named on every frame, at no level where it is not heard, so none
+        // takes another's place.
+        let card = matches!(self.scene, Scene::Card(_));
+        let street = self.man.place == Place::Street && !card;
+        let light = 1.0 - self.dark * 0.8;
+        let mood = self.mood();
+        let quiet = if card { 0.35 } else { 1.0 };
+        voices.play("rain").level(if street { 0.8 * light } else if card { 0.12 } else { 0.1 });
+        voices.play("tubes").level(if street || card { 0.0 } else { 0.5 * light });
+        // The Works is louder the nearer its gate, and as he gives up.
+        let near = if street { ((-self.man.at.y - 4.0) / 24.0).clamp(0.0, 1.0) } else { 0.2 };
+        voices.play("works").level((0.25 + 0.45 * near + 0.4 * mood.gloom) * quiet);
+        let anger = if card { 0.0 } else { ((mood.anger - 0.6) / 0.4).clamp(0.0, 1.0) };
+        voices.play("blood").level(anger * 0.9).pitch(1.0 + 0.25 * anger);
+        voices.play("static").level(if self.on_tube() { 0.7 } else { 0.0 });
+        let tram = self.tram.filter(|_| matches!(self.scene, Scene::Points | Scene::Tape));
+        let far = tram.map_or(99.0, |tram| (tram.place().0 - self.man.at).length());
+        let rolls = if self.scene == Scene::Points { (1.0 - far / 32.0).clamp(0.0, 1.0) } else { 0.0 };
+        voices.play("wheels").level(rolls);
     }
 
     fn saves(event: &Event) -> bool {
