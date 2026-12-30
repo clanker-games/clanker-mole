@@ -325,7 +325,7 @@ pub const NOT_SOLD: &str = "Everyone sells in the end. Good night.";
 pub const SOLD: &str = "He wraps it in a clean cloth, and pays.";
 pub const BARE: &str = "Every night is an hour shorter.";
 
-pub const HAUNTED: &str = "Five nights and not one kind thing. You see their faces when you lie down.";
+pub const HAUNTED: &str = "Five jobs, and not one kind thing. You see their faces when you lie down.";
 pub const LANDED: &str = "You're calmer now, and all that you didn't feel comes down on you at once.";
 pub const NUMB: &str = "You're so angry that you hardly feel anything else. It waits for you.";
 /// How closely they watch tonight: not at all, or twice over.
