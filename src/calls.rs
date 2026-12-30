@@ -330,7 +330,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
         stand(d, if stands { "propped" } else { "rockfall" }, DIG.at_height(0.0), 0.0);
         d.lamp((DIG + vec2(1.6, 2.6)).at_height(2.6) * M, 7.0 * M, warm).strength(3.0);
         // Three lamps under it: as he digs them out they come with him, and else they go out.
-        for (k, (x, y, z)) in [(-1.1, 1.35, 0.35), (-0.3, 1.75, 0.3), (0.3, 1.5, 0.3)].into_iter().enumerate() {
+        for (k, (x, y, z)) in [(-0.3, 1.75, 0.3), (0.3, 1.5, 0.3), (1.2, 1.2, 0.5)].into_iter().enumerate() {
             let burns = match world.scene {
                 Scene::Rocks => world.hauled < (k + 1) as f32,
                 Scene::Missed { page: 1 } => world.since < 1.6 + 1.7 * k as f32,
