@@ -27,7 +27,7 @@ use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man};
 use night::{Came, Kept, Passes, Saying, Scene, Tram};
 use place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, M, Place, RUNGS, north};
-use rules::{Bar, Case, Choice, Rules, Run, Upgrade};
+use rules::{Bar, Case, Choice, Rules, Run, Upgrade, Vice};
 
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
 
@@ -123,6 +123,9 @@ pub enum Event {
     Hits,
     Blocks,
     Dawn,
+    /// The gauge behind his ear: a bar is nearly full.
+    Clicks,
+    Takes { vice: Vice },
     /// A night begins, and is saved.
     Night { night: i32 },
 }
@@ -155,6 +158,8 @@ pub struct World {
     pub back: bool,
     /// Those he made amends to have dug for him.
     pub helped: bool,
+    /// What the day says of what he had, or went without.
+    pub day_after: Option<String>,
     /// How near they had come when he last noticed.
     pub wondered: u8,
     pub came: Vec<Came>,
@@ -174,6 +179,9 @@ pub struct World {
     pub dark: f32,
     pub shown: [f32; 4],
 }
+
+/// Where he is seen from at the crate.
+const CRATE_SHOT: (Vec3, Vec3) = (vec3(1.95, -3.1, 1.5), vec3(0.3, -4.1, 0.98));
 
 impl World {
     /// How many meters the tunnel goes: one for each hour of digging, and a start.
@@ -206,7 +214,12 @@ impl World {
 
     pub fn camera(&self) -> Camera3 {
         let angle = self.tuning.view_angle;
-        let look = |(from, at): (Vec3, Vec3)| Camera3::look(from * M, at * M).angle(angle).near(0.05 * M);
+        // After a drink nothing stands quite still.
+        let sways = if self.run.drunk && self.kept.opened { 1.0 } else { 0.0 };
+        let wave = |every: f32| trig::sin((self.tick % 36_000) as f32 * DT / every * std::f32::consts::TAU) * sways;
+        let look = |(from, at): (Vec3, Vec3)| (from + vec3(0.05 * wave(5.3), 0.0, 0.03 * wave(3.7)), at + vec3(0.07 * wave(4.1), 0.05 * wave(6.1), 0.04 * wave(2.9)));
+        let look = |shot: (Vec3, Vec3)| look(shot);
+        let look = |shot: (Vec3, Vec3)| { let (from, at) = look(shot); Camera3::look(from * M, at * M).angle(angle).near(0.05 * M) };
         // What he looks at stands to the left of the buttons.
         let aside = |(from, at): (Vec3, Vec3)| {
             let way = (at - from).ground();
@@ -235,6 +248,8 @@ impl World {
             Scene::Gauge { .. } => look((at(-1.75, 1.95, 1.8), at(-0.15, 3.15, 1.5))),
             Scene::Case => self.case().map_or_else(|| self.man.camera(&self.tuning), |case| aside(case.shot)),
             Scene::After { .. } => look(self.pressed().0.shot),
+            Scene::Crate => aside(CRATE_SHOT),
+            Scene::Passes(Passes::Has(_)) => look((vec3(1.75, -4.3, 1.62), vec3(0.4, -3.95, 1.42))),
             Scene::Passes(Passes::Among) => look((at(-2.9, 7.3, 1.65), at(-5.6, 5.5, 1.15))),
             Scene::Passes(Passes::Amends) => look((at(2.0, -3.0, 1.8), at(5.6, -5.0, 1.0))),
             Scene::Passes(Passes::Home) => look((at(0.35, 1.55, 1.5), at(2.3, 3.6, 0.95))),
@@ -363,6 +378,7 @@ impl Game for World {
             last: None,
             back: false,
             helped: false,
+            day_after: None,
             wondered: 0,
             came: Vec::new(),
             was_turned: Vec::new(),
@@ -435,6 +451,11 @@ impl Game for World {
             Event::Hits => "hit",
             Event::Blocks => "block",
             Event::Dawn => "dawn",
+            Event::Clicks => "click",
+            Event::Takes { vice: Vice::Smoke } => "match",
+            Event::Takes { vice: Vice::Drink } => "pour",
+            Event::Takes { vice: Vice::Coffee } => "mug",
+            Event::Takes { vice: Vice::Worms } => "worms",
             Event::Night { .. } => return None,
         })
     }

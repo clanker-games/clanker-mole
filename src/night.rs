@@ -9,8 +9,8 @@ use crate::brawl::{Brawl, Hit, lies};
 use crate::folk::{Way, Who};
 use crate::man::{Doing, body, wrapped};
 use crate::place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, Place, north};
-use crate::rules::{Bar, Blows, End, Later, Run, Shown, Upgrade, Why};
-use crate::{BLOCK, Event, SHOVE, SWIPE, USE, World, den, street, words};
+use crate::rules::{Vice, Bar, Blows, End, Later, Run, Shown, Upgrade, Why};
+use crate::{Bars, BLOCK, Event, SHOVE, SWIPE, USE, World, den, street, words};
 
 /// What stays when he falls, and what a save keeps beside the run.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -46,6 +46,8 @@ pub enum Passes {
     Home,
     Digs,
     Amends,
+    /// He has one of the four.
+    Has(Vice),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -68,6 +70,8 @@ pub enum Scene {
     /// He goes where he likes.
     Free,
     Case,
+    /// The crate by his desk, and which of the four he has tonight.
+    Crate,
     /// What he did, and whether someone comes for him over it.
     After { pressed: u8, blows: bool, slipped: bool },
     Fight,
@@ -134,6 +138,7 @@ pub enum Spot {
     Stove,
     Bed,
     Face,
+    Crate,
 }
 
 /// A button on the screen.
@@ -142,6 +147,8 @@ pub struct Button {
     pub words: String,
     /// What it costs, when he has a gauge to say so.
     pub shown: Option<Shown>,
+    /// The bar it helps, and by how much.
+    pub takes: Option<(Bar, i32)>,
     /// What it says under its words.
     pub note: String,
     /// Why it can't be pressed.
@@ -158,10 +165,14 @@ pub struct Board {
 
 pub const GIN: Vec2 = north(-5.6, 5.4);
 pub const STOOL: Vec2 = north(1.75, 3.35);
+/// The crate with what helps now and costs later.
+pub const CRATE: Vec2 = north(0.55, 4.35);
 pub const BED: Vec2 = north(-1.5, 2.3);
 /// The lever and where one stands at it.
 pub const LEVER: Vec2 = north(-4.9, 17.55);
 pub const AT_LEVER: Vec2 = north(-4.9, 16.95);
+/// The steps from one click of the gauge to the next.
+pub const CLICKS: u32 = 54;
 const CLAWS_AT: Vec2 = north(-0.6, 12.0);
 
 const NORTH: f32 = -std::f32::consts::FRAC_PI_2;
@@ -229,6 +240,19 @@ impl World {
                     })
                     .collect(),
             }),
+            Scene::Crate => {
+                let r = &self.tuning.rules;
+                let mut buttons: Vec<Button> = (Vice::ALL.into_iter())
+                    .map(|vice| {
+                        let (words, later, _) = words::vice(vice);
+                        Button { words: words.into(), note: later.into(), takes: Some((vice.bar(), self.run.gives(r, vice))), ..Button::default() }
+                    })
+                    .collect();
+                let without = if self.run.hooked(r) { "You'll feel it tomorrow." } else { "" };
+                buttons.push(Button { words: "Not tonight".into(), note: without.into(), ..Button::default() });
+                let tells = words::habit(self.run.habit, r.vices.hooked).into_iter().filter(|line| !line.is_empty()).collect();
+                Some(Board { name: words::CRATE, tells, buttons })
+            }
             Scene::Case => {
                 let case = self.case()?;
                 let near = self.run.way_up(&self.tuning.rules);
@@ -236,7 +260,7 @@ impl World {
                     let said = case.said(&o.id);
                     let fight = words::fight(o.risk, near);
                     let note = if fight.is_empty() { words::cover(&o).to_string() } else { format!("{} {fight}", words::cover(&o)) };
-                    Button { words: said.button.into(), note, shut: o.shut.map(words::shut), shown: Some(self.as_felt(o)) }
+                    Button { words: said.button.into(), note, shut: o.shut.map(words::shut), shown: Some(self.as_felt(o)), takes: None }
                 };
                 Some(Board { name: case.name, tells: case.tells.to_vec(), buttons: self.options().into_iter().map(button).collect() })
             }
@@ -327,6 +351,9 @@ impl World {
             Place::Den => {
                 if by(LADDER, 1.0) {
                     return Some((Spot::Ladder, "{use} Climb up to the street".into()));
+                }
+                if by(CRATE, 1.05) && self.man.at.distance(CRATE) < self.man.at.distance(den::CHAIR) {
+                    return line(Spot::Crate, run.can_have(), "{use} Something to help: one a night".into(), "One a night. You've had yours.");
                 }
                 if by(den::CHAIR, 1.05) {
                     let why = if run.blind > 0 { "The screens are dark." } else if run.watched { "You have seen what there is to see tonight." } else if run.due().is_none() { "Nothing on the screens has come of anything yet." } else { "The night is over." };
@@ -570,6 +597,17 @@ impl World {
                     self.chooses(which, events);
                 }
             }
+            Scene::Crate => match self.board_steps(input, &pressed, events) {
+                Some(which) if which < 4 => {
+                    let vice = Vice::ALL[which];
+                    self.run.has_one(&self.tuning.rules, vice);
+                    events.push(Event::Takes { vice });
+                    self.man.begins(Doing::Takes);
+                    self.enters(Scene::Passes(Passes::Has(vice)));
+                }
+                Some(_) => self.enters(Scene::Free),
+                None => {}
+            },
             Scene::After { blows, .. } => {
                 if (on && self.since > 0.9) || self.since > 12.0 {
                     self.after(blows, events);
@@ -703,6 +741,7 @@ impl World {
                     let (name, what) = words::turned(bar);
                     format!("{name}. {what}")
                 }));
+                lines.extend(self.day_after.clone());
                 if self.helped {
                     lines.push("Somebody you helped has been digging at your tunnel for you.".into());
                 }
@@ -835,6 +874,10 @@ impl World {
             let dug = self.dug();
             self.man.walks(input, &self.tuning, dug);
             self.goes_round(dug);
+            if self.man.place == Place::Den {
+                self.man.gives_way(CRATE, dug);
+            }
+            self.clicks(events);
         }
         let Some((spot, line)) = spot else { return };
         if !(pressed.held(USE) || pressed.a) {
@@ -874,6 +917,13 @@ impl World {
                 self.man.begins(Doing::Digs);
                 self.enters(Scene::Passes(Passes::Digs));
             }
+            Spot::Crate => {
+                self.sayings.clear();
+                self.enters(Scene::Crate);
+                // Going without is a button too, and the one he is at first.
+                self.pick = 4;
+                events.push(Event::Moved);
+            }
             Spot::Bed => {
                 while self.run.hours > 0 {
                     self.run.rests(&r);
@@ -900,6 +950,19 @@ impl World {
             for one in &self.folk {
                 self.man.gives_way(one.at, dug);
             }
+        }
+    }
+
+    /// Whether the gauge has to say it by a click: he is out, and a bar is nearly full.
+    pub fn nearly(&self) -> bool {
+        let r = &self.tuning.rules;
+        let full = |bar: Bar| self.run.bar(bar) >= self.run.long(r, bar) * 5 / 6 && !self.turned(bar);
+        self.tuning.bars == Bars::Home && self.kept.opened && self.man.place == Place::Street && Bar::ALL.into_iter().any(full)
+    }
+
+    fn clicks(&mut self, events: &mut Vec<Event>) {
+        if self.nearly() && self.tick.is_multiple_of(CLICKS) {
+            events.push(Event::Clicks);
         }
     }
 
@@ -947,6 +1010,16 @@ impl World {
                         self.says("", "Your claws meet iron. This is the wall of the Works, and there are machines behind it.");
                     }
                     self.enters(Scene::Free);
+                }
+            }
+            Passes::Has(_) => {
+                self.man.turns(NORTH);
+                if self.since > 3.5 {
+                    self.man.begins(Doing::Walks);
+                    match self.run.end {
+                        Some(end) => self.ends(end),
+                        None => self.enters(Scene::Free),
+                    }
                 }
             }
             Passes::Amends => {
@@ -1069,6 +1142,12 @@ impl World {
 
     fn dawns(&mut self, events: &mut Vec<Event>) {
         self.was_turned = Bar::ALL.into_iter().filter(|&bar| self.turned(bar)).collect();
+        let hooked = self.run.hooked(&self.tuning.rules);
+        self.day_after = match self.run.had {
+            Some(vice) => Some(words::after(vice).to_string()),
+            None if hooked => Some(words::WITHOUT.to_string()),
+            None => None,
+        };
         let rng = &mut self.rng;
         let came = self.run.dawns(&self.tuning.rules, || rng.f32());
         self.came = came.into_iter().map(|(later, bad)| Came { later, bad }).collect();
@@ -1095,7 +1174,10 @@ impl World {
         } else {
             self.man.sat = (self.man.sat - DT).max(0.0);
         }
-        if self.scene == Scene::Case {
+        if self.scene == Scene::Crate {
+            self.man.at += (CRATE + vec2(-0.12, 0.62) - self.man.at) * 0.12;
+            self.man.turns(NORTH);
+        } else if self.scene == Scene::Case {
             if let Some(case) = self.case() {
                 self.man.at += (case.him.0 - self.man.at) * 0.12;
                 self.man.turns(case.him.1);

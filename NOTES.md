@@ -14,4 +14,6 @@ v0.3, dated today, and commits nothing. -->
 - The first seven nights: the tram, the gauge, one street, your den and a tunnel to dig.
 - Seven choices, each held down before it counts, with what it costs on the button.
 - Nobody tells you how close they are to knowing you. Watch the street.
+- Cigarettes, drink, coffee and live worms wait on a crate at home. They help tonight.
+- You only read your bars at home. Outside, listen for the click.
 - When you fall, one of three things stays for the next man.

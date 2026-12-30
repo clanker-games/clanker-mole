@@ -121,6 +121,20 @@ fn gauge(d: &mut DrawList, world: &World, at: Vec2, bars: usize, turns: [i32; 4]
     }
 }
 
+/// The dial behind his ear, out in the street: it jumps as it clicks, and says no more.
+fn clicks(d: &mut DrawList, world: &World) {
+    let since = (world.tick % crate::night::CLICKS) as f32 * DT;
+    let lit = (1.0 - since * 4.0).max(0.0);
+    let at = vec2(26.0, H - 26.0);
+    d.round_rect(Rect::new(at.x - 12.0, at.y - 12.0, 24.0, 24.0), 12.0, Color::rgb(92, 74, 44));
+    d.round_rect(Rect::new(at.x - 9.5, at.y - 9.5, 19.0, 19.0), 9.5, Color::rgb(20, 20, 17));
+    let turn = 0.55 + 0.35 * lit;
+    let tip = at + Vec2::from_angle(-std::f32::consts::FRAC_PI_2 + turn) * 8.0;
+    d.stroke(&[at, tip], 1.6, WORSE);
+    d.round_rect(Rect::new(at.x - 2.0, at.y - 2.0, 4.0, 4.0), 2.0, INK);
+    SMALL.print(d, vec2(at.x + 17.0, at.y - 3.5), "click", faded(WORSE, 0.35 + 0.65 * lit), "hud");
+}
+
 /// Tonight's hours, a valve each, and the clock.
 fn hours(d: &mut DrawList, world: &World, spends: i32) {
     let r = &world.tuning.rules;
@@ -150,11 +164,16 @@ fn hours(d: &mut DrawList, world: &World, spends: i32) {
 }
 
 /// What a button costs, in its own colors: worse is one, better the other.
-fn costs(d: &mut DrawList, at: Vec2, button: &Button, dim: f32, how: Costs) {
+fn costs(d: &mut DrawList, at: Vec2, button: &Button, dim: f32, how: Costs, tag: &'static str) {
+    if let Some((bar, by)) = button.takes {
+        let (name, _) = words::bar(bar);
+        SMALL.print(d, at, format!("-{by} {name}"), faded(BETTER, dim), tag);
+        return;
+    }
     let Some(o) = &button.shown else { return };
     let mut x = at.x;
     let mut part = |text: String, color: Color| {
-        SMALL.print(d, vec2(x, at.y), &text, faded(color, dim), "hud");
+        SMALL.print(d, vec2(x, at.y), &text, faded(color, dim), tag);
         x += SMALL.wide(&text) + 9.0;
     };
     part(match o.hours {
@@ -181,11 +200,11 @@ fn board(d: &mut DrawList, world: &World, board: &Board) {
     let wide = if world.scene == Scene::Pick { 330.0 } else { 318.0 };
     let x = W - wide - 12.0;
     let inner = wide - 20.0;
-    let small = world.scene == Scene::Case;
+    let small = matches!(world.scene, Scene::Case | Scene::Crate);
     // How high it all is, so it stands in the middle.
     let words_of = |button: &Button| SAID.wrap(&button.words, inner);
     let high = |button: &Button| {
-        let cost = if button.shown.is_some() { 11.0 } else { 0.0 };
+        let cost = if button.shown.is_some() || button.takes.is_some() { 11.0 } else { 0.0 };
         let note = button.shut.unwrap_or(&button.note);
         let note = if note.is_empty() { 0.0 } else { SMALL.wrap(note, inner).len() as f32 * SMALL.pitch + 1.0 };
         words_of(button).len() as f32 * 11.5 + cost + note + 11.0
@@ -196,6 +215,10 @@ fn board(d: &mut DrawList, world: &World, board: &Board) {
     let all: f32 = head + board.buttons.iter().map(|button| high(button) + 4.0).sum::<f32>();
     let picked = board.buttons.get(usize::from(world.pick));
     let whys: Vec<String> = picked.and_then(|button| button.shown.as_ref()).map_or(Vec::new(), |o| o.why.iter().filter(|&&why| why != crate::rules::Why::OnFoot || world.man.place == crate::place::Place::Street).flat_map(|&why| SMALL.wrap(words::why(why).1, wide)).collect());
+    let mut whys = whys;
+    if world.swims() {
+        whys.insert(0, words::SWIMS.into());
+    }
     let hint = "Hold {use} to choose";
     let all_with = all + whys.len() as f32 * SMALL.pitch + 20.0;
     let low = if small { 52.0 } else { 20.0 };
@@ -234,8 +257,14 @@ fn board(d: &mut DrawList, world: &World, board: &Board) {
             line += 11.5;
         }
         line += 1.0;
-        if button.shown.is_some() {
-            costs(d, vec2(x + 10.0, line), button, dim, world.tuning.costs);
+        if button.shown.is_some() || button.takes.is_some() {
+            if world.swims() {
+                // He sees them twice.
+                let wave = |every: f32| trig::sin((world.tick % 36_000) as f32 * DT / every * std::f32::consts::TAU);
+                let ghost = vec2(3.0 * wave(3.1), 1.6 * wave(2.3));
+                costs(d, vec2(x + 10.0, line) + ghost, button, dim * 0.35, world.shows(), "ghost");
+            }
+            costs(d, vec2(x + 10.0, line), button, dim, world.shows(), "hud");
             line += 11.0;
         }
         let color = match button.shown.as_ref().map(|o| o.tone) {
@@ -370,6 +399,18 @@ fn goal(d: &mut DrawList, world: &World) {
     }
 }
 
+impl World {
+    /// Whether he reads tonight's costs through last night's drink.
+    pub fn swims(&self) -> bool {
+        self.run.drunk && self.scene == Scene::Case
+    }
+
+    /// How a choice says what it costs, tonight.
+    pub fn shows(&self) -> Costs {
+        if self.swims() && self.tuning.costs == Costs::Plain { Costs::Blurred } else { self.tuning.costs }
+    }
+}
+
 pub fn draw(d: &mut DrawList, world: &World) {
     if let Scene::Card(which) = world.scene {
         return card(d, world, which);
@@ -389,7 +430,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
     let mut turns = [0; 4];
     let mut spends = 0;
     if let Some(o) = board_now.as_ref().and_then(|board| board.buttons.get(usize::from(world.pick))).filter(|button| button.shut.is_none()).and_then(|button| button.shown.as_ref()) {
-        if world.tuning.costs == Costs::Plain {
+        if world.shows() == Costs::Plain {
             turns = [o.anger, o.wounds, o.fatigue, o.gloom];
         }
         spends = o.hours;
@@ -398,6 +439,8 @@ pub fn draw(d: &mut DrawList, world: &World) {
     if plays && !world.on_tube() {
         if world.tuning.bars == Bars::Always || world.man.place == Place::Den {
             gauge(d, world, foot, 4, turns);
+        } else if world.nearly() {
+            clicks(d, world);
         }
         hours(d, world, spends);
     }
@@ -493,6 +536,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
             }
         }
         Scene::Passes(Passes::Amends) => saying(d, "", "You carry coal, mend a roof, and say nothing. Some of them let you.", 282.0),
+        Scene::Passes(Passes::Has(vice)) => saying(d, "", words::vice(vice).2, 282.0),
         Scene::Passes(Passes::Among) => saying(d, "", "Cards, their gin and their jokes. You laugh when they do.", 282.0),
         Scene::Passes(Passes::Home) => saying(d, "", "The stove ticks. For a while nobody wants anything from you.", 282.0),
         _ => {}

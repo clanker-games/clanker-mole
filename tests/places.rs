@@ -1,6 +1,6 @@
 //! Where he is put is where he can walk on from.
 
-use mole::night::{AT_LEVER, BED, GIN, STOOL};
+use mole::night::{AT_LEVER, BED, CRATE, GIN, STOOL};
 use mole::place::{BY_DRAIN, BY_HATCH, LADDER, Place};
 use mole::{den, words};
 
@@ -15,6 +15,7 @@ fn he_can_walk_on_from_wherever_he_is_put() {
         ("at the ladder", Place::Den, LADDER, 0.05),
         ("at the bed", Place::Den, BED, 0.9),
         ("at the stove", Place::Den, STOOL, 0.9),
+        ("at the crate", Place::Den, CRATE, 0.9),
         ("at the chair", Place::Den, den::CHAIR, 0.9),
     ];
     for case in &words::CASES {

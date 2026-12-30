@@ -5,7 +5,7 @@ use engine::prelude::*;
 
 use crate::folk::{Way, Who};
 use crate::place::{Place, north};
-use crate::rules::{Bar, End, Shown, Shut, Tone, Upgrade, Why};
+use crate::rules::{Bar, End, Shown, Shut, Tone, Upgrade, Vice, Why};
 
 pub struct Said {
     pub id: &'static str,
@@ -429,7 +429,7 @@ pub const MORNING: &[&str] = &[
     "Its doctor wires a small gauge in behind your ear, as he does for every man they trust.",
 ];
 
-pub const GAUGE_LAST: &str = "Every bar is bad when it's full. From now on, each choice tells you what it will do to them.";
+pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, the gauge clicks when one is nearly full.";
 pub const RADIO_FIRST: [&str; 2] = ["You're doing well. Just a little more.", "Stay hidden. They look for their spy among the kind ones."];
 pub const RADIO_HARSH: &str = "Don't tell me who it was. Tell me what was in the room.";
 pub const RADIO_BACK: &str = "How many nights did it last? Did you still take orders?";
@@ -470,5 +470,38 @@ pub fn end(end: End, last: Option<&str>, wall: bool, way_up: bool) -> Vec<&'stat
 
 /// What he notices, once for each step nearer that they come. Nothing says it in a number.
 pub const WONDER: [&str; 3] = ["They stop talking when you come near.", "The camera on the wall turns after you.", "Two men are waiting by your hatch. One more slip, and they come in."];
+
+/// The crate by his desk: what it is about, by how used to it he is.
+pub const CRATE: &str = "Something to help";
+pub fn habit(habit: i32, hooked: i32) -> [&'static str; 2] {
+    match hooked - habit {
+        n if n <= 0 => ["You need it now. A night without is worse.", "It takes off less each time, and your evenings are grayer."],
+        1 => ["One more, and you'll need it.", "It takes off less each time. Three nights without, and you want it less."],
+        _ if habit > 0 => ["One a night. It takes off a little less each time.", "Three nights without, and you want it less."],
+        _ => ["One a night. It helps at once, and costs you later.", ""],
+    }
+}
+
+/// Each of the four: its button, what it costs later, and what is said as he has it.
+pub fn vice(vice: Vice) -> (&'static str, &'static str, &'static str) {
+    match vice {
+        Vice::Smoke => ("A cigarette", "Your wounds won't heal by day.", "The first one tastes like the end of a shift."),
+        Vice::Drink => ("A drink", "Tomorrow you're tired, and you can't read what things cost.", "It burns, and then it doesn't."),
+        Vice::Coffee => ("Coffee", "Tomorrow night it all comes back.", "Black, cold, and older than the paper."),
+        Vice::Worms => ("Live worms", "One more hour tonight. Somebody may see your mouth.", "They're warm. The half of you that isn't a man is glad."),
+    }
+}
+
+/// What the day after says of it.
+pub fn after(vice: Vice) -> &'static str {
+    match vice {
+        Vice::Smoke => "You cough all day, and nothing heals.",
+        Vice::Drink => "Your head is full of wool. Tonight the numbers will swim.",
+        Vice::Coffee => "You lie awake. Tonight it all comes back.",
+        Vice::Worms => "You can still taste them.",
+    }
+}
+pub const WITHOUT: &str = "You went without, and you felt every hour of it.";
+pub const SWIMS: &str = "You drank last night. The numbers swim.";
 
 pub const NEXT: &[&str] = &["The Works makes another one.", "The operation finds him, and he is ready to talk.", "He wakes up in the same den."];

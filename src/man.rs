@@ -30,6 +30,8 @@ pub enum Doing {
     Hurt { from: f32 },
     /// A hand on a lever, or a switch, before him.
     Pulls,
+    /// Something goes to his mouth.
+    Takes,
     /// On the ground, limp.
     Down,
 }
@@ -196,6 +198,7 @@ impl Man {
             Doing::Blocks { struck } => man.blocks(struck),
             Doing::Hurt { from } => man.hurts(from, self.time),
             Doing::Pulls => pulls(&man, self.time),
+            Doing::Takes => takes(&man, self.time),
             Doing::Down => man.goes(&self.person, self.limps),
         };
         let place = self.place;
@@ -269,6 +272,7 @@ pub fn wrapped(angle: f32) -> f32 {
 /// The numbers of the moves that are this game's own: the mole men's go up to 8.
 const CLIMBS: u32 = 20;
 const PULLS: u32 = 21;
+const TAKES: u32 = 22;
 
 /// On a ladder, `up` meters over its foot: hand after hand on rungs 34 cm apart.
 fn climbs(man: &Body, up: f32, down: bool) -> Hold {
@@ -294,6 +298,31 @@ fn climbs(man: &Body, up: f32, down: bool) -> Hold {
         pose.knees[side] = vec3(1.0, sign * 0.5, 0.0);
     }
     Hold::new(CLIMBS, pose).over(14)
+}
+
+/// The right hand goes to the table, then to his mouth, and stays there a while.
+fn takes(man: &Body, time: f32) -> Hold {
+    let (b, cm) = (&man.build, man.cm);
+    let share = |from: f32, to: f32| {
+        let x = ((time - from) / (to - from)).clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let (reaches, lifts, leaves) = (share(0.1, 0.55), share(0.75, 1.35), share(2.9, 3.4));
+    let mut pose = Pose::trunk(b, vec3(0.0, 0.0, b.stands() - 1.5 * cm), 0.1 + 0.16 * reaches * (1.0 - lifts), 0.0);
+    pose.look(0.3 - 0.55 * lifts * (1.0 - leaves), 0.0);
+    for side in 0..2 {
+        let sign = if side == 0 { -1.0 } else { 1.0 };
+        pose.step(b, side, vec3(-sign * 4.0 * cm, sign * 11.0 * cm, 0.0), 0.0, 0.15);
+        pose.knees[side] = vec3(1.0, sign * 0.15, 0.0);
+        pose.arm(b, side, 0.1, 0.12, 0.4, 0.1);
+    }
+    let rest = pose.hands[1];
+    let table = vec3(46.0, 12.0, 72.0) * cm;
+    let mouth = pose.neck + vec3(25.0, 8.0, 7.0) * cm;
+    let at = rest + (table - rest) * reaches;
+    let at = at + (mouth - at) * lifts;
+    pose.reach(1, at + (rest - at) * leaves, vec3(-0.3, 1.0, -0.8));
+    Hold::new(TAKES, pose).on_feet().over(10)
 }
 
 /// The right hand goes up to a lever before him and hauls it over.

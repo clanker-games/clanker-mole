@@ -8,9 +8,9 @@ use std::collections::VecDeque;
 use engine::prelude::*;
 use mole::brawl::His;
 use mole::man::{Doing, wrapped};
-use mole::night::{AT_LEVER, BED, Card, GIN, STOOL, Scene, Spot};
+use mole::night::{AT_LEVER, BED, CRATE, Card, GIN, STOOL, Scene, Spot};
 use mole::place::{BY_HATCH, LADDER, Place};
-use mole::rules::{Bar, Tone};
+use mole::rules::{Bar, Tone, Vice};
 use mole::{BLOCK, SHOVE, SWIPE, USE, World, den};
 
 /// How one plays.
@@ -127,7 +127,7 @@ impl Player {
                     hold(&mut input, USE);
                 }
             }
-            Scene::Case | Scene::Claws | Scene::Sorry | Scene::Tired | Scene::Pick => self.presses(world, &mut input),
+            Scene::Case | Scene::Crate | Scene::Claws | Scene::Sorry | Scene::Tired | Scene::Pick => self.presses(world, &mut input),
             Scene::Free => self.walks(world, taps, &mut input),
             Scene::Fight => self.fights(world, &mut input),
             _ if taps && world.since > self.reads.max(0.9) => hold(&mut input, USE),
@@ -151,7 +151,7 @@ impl Player {
         if self.to != Some(to) || self.stuck > 90 {
             self.to = Some(to);
             self.stuck = 0;
-            let folk: Vec<Vec2> = if man.place == Place::Street { world.folk.iter().map(|one| one.at).collect() } else { Vec::new() };
+            let folk: Vec<Vec2> = if man.place == Place::Street { world.folk.iter().map(|one| one.at).collect() } else { vec![CRATE] };
             self.path = way(man.place, man.place.nearest(man.at, world.dug()), to, near, world.dug(), &folk).unwrap_or_else(|| panic!("no way to {to:?} from {:?} {:?}", man.place, man.at));
             self.rests = 2;
         }
@@ -201,6 +201,9 @@ impl Player {
                 let wants = match self.kind {
                     Kind::Cruel if world.scene == Scene::Sorry => *open.last().expect("one is open"),
                     Kind::Any if world.scene == Scene::Pick => open[self.rng.index(open.len())],
+                    Kind::Any if world.scene == Scene::Crate => self.rng.index(4),
+                    // What helps the highest bar.
+                    _ if world.scene == Scene::Crate => (0..4).max_by_key(|&k| world.run.bar(Vice::ALL[k].bar())).expect("there are four"),
                     _ if world.scene != Scene::Case => open[0],
                     Kind::Gentle => *open.iter().min_by_key(|&&k| tone(k)).expect("one is open"),
                     Kind::Cruel => *open.iter().max_by_key(|&&k| tone(k)).expect("one is open"),
@@ -234,6 +237,14 @@ impl Player {
             None => {
                 let mut likes: Vec<(Place, Vec2, f32, Spot)> = Vec::new();
                 let not = |spot: Spot| !self.done.contains(&spot);
+                // The digger has one every night, and the careful one when a bar is high.
+                let high = Bar::ALL.into_iter().any(|bar| run.bar(bar) >= 14);
+                let has = match self.kind {
+                    Kind::Digger => true,
+                    Kind::Careful => high && run.habit < 2,
+                    Kind::Any => self.night.1 % 2 == 0,
+                    _ => false,
+                };
                 if run.hours >= run.among_hours(r) && not(Spot::Gin) && (run.sus > 8 || self.kind == Kind::Any) {
                     likes.push((Place::Street, GIN, 1.0, Spot::Gin));
                 }
@@ -245,6 +256,9 @@ impl Player {
                 }
                 if run.hours >= run.home_hours(r) && not(Spot::Stove) && (run.anger > 12 || run.gloom > 12) {
                     likes.push((Place::Den, STOOL, 0.85, Spot::Stove));
+                }
+                if run.can_have() && not(Spot::Crate) && has {
+                    likes.push((Place::Den, CRATE, 0.9, Spot::Crate));
                 }
                 likes.first().copied().unwrap_or((Place::Den, BED, 0.85, Spot::Bed))
             }

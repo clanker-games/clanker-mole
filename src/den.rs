@@ -4,7 +4,8 @@ use engine::prelude::*;
 
 use crate::World;
 use crate::draw::{Mood, hash, stand};
-use crate::night::{Passes, STOOL, Scene};
+use crate::night::{CRATE, Passes, STOOL, Scene};
+use crate::rules::Vice;
 use crate::place::M;
 
 const BORES: [&str; 14] = ["bore_0", "bore_1", "bore_2", "bore_3", "bore_4", "bore_5", "bore_6", "bore_7", "bore_8", "bore_9", "bore_10", "bore_11", "bore_12", "bore_13"];
@@ -21,6 +22,31 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
     // He sits back in either: the middle of the seat is where he sits.
     stand(d, "chair", CHAIR.at_height(0.0), 0.0);
     stand(d, "stool", STOOL.at_height(0.0), 0.0);
+    // A crate by the desk: cigarettes, a bottle, a mug, and a jar that moves.
+    let on = |x: f32, y: f32, up: f32| (CRATE + vec2(x, y)).at_height(up) * M;
+    let wood = Color::rgb(74, 58, 40);
+    d.block(on(0.0, 0.0, 0.27), vec3(0.56, 0.42, 0.5) * M, Color::rgb(50, 40, 29));
+    for up in [0.09, 0.27, 0.45] {
+        d.block(on(0.0, 0.0, up), vec3(0.6, 0.46, 0.12) * M, wood);
+    }
+    d.block(on(-0.18, 0.1, 0.55), vec3(0.09, 0.13, 0.035) * M, Color::rgb(196, 186, 160));
+    d.block(on(-0.18, 0.06, 0.557), vec3(0.092, 0.05, 0.035) * M, Color::rgb(168, 48, 36));
+    d.block(on(-0.04, -0.06, 0.64), vec3(0.085, 0.085, 0.22) * M, Color::rgb(48, 84, 56));
+    d.block(on(-0.04, -0.06, 0.8), vec3(0.035, 0.035, 0.12) * M, Color::rgb(48, 84, 56));
+    d.block(on(-0.04, -0.06, 0.62), vec3(0.088, 0.088, 0.09) * M, Color::rgb(186, 172, 132));
+    d.block(on(0.08, 0.1, 0.565), vec3(0.09, 0.09, 0.1) * M, Color::rgb(142, 146, 140));
+    d.block(on(0.08, 0.1, 0.612), vec3(0.075, 0.075, 0.012) * M, Color::rgb(34, 22, 14));
+    d.block(on(0.21, -0.02, 0.6), vec3(0.13, 0.13, 0.16) * M, Color::rgb(104, 128, 112));
+    d.block(on(0.21, -0.02, 0.69), vec3(0.135, 0.135, 0.02) * M, Color::rgb(120, 104, 60));
+    for k in 0..4 {
+        let turns = (world.tick as f32 * DT * 0.7 + k as f32 * 1.7) % std::f32::consts::TAU;
+        let at = vec3(0.21 + 0.03 * trig::sin(turns), 0.05, 0.55 + 0.03 * k as f32);
+        d.block(on(at.x, at.y, at.z), vec3(0.06, 0.02, 0.018) * M, Color::rgb(190, 112, 104));
+    }
+    d.lamp(on(0.0, 0.45, 1.25), 1.7 * M, Color::rgb(240, 180, 104)).strength(1.6);
+    if let Scene::Passes(Passes::Has(vice)) = world.scene {
+        holds(d, world, vice);
+    }
     let r = &world.tuning.rules;
     if world.run.way_up(r) {
         // The way up at the end of the street, half way down the tunnel's side.
@@ -66,5 +92,45 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
     d.lamp(vec3(-1.5, -0.7, 1.7) * M, 3.4 * M, Color::rgb(236, 164, 88)).strength(1.5);
     if dug > 1 {
         d.lamp(vec3(0.3, dug as f32 - 1.2, 0.5) * M, 3.0 * M, Color::rgb(236, 172, 96)).strength(2.0);
+    }
+}
+
+/// What is in his hand as it goes to his mouth.
+fn holds(d: &mut DrawList, world: &World, vice: Vice) {
+    let man = &world.man;
+    if !(0.55..3.0).contains(&man.time) {
+        return;
+    }
+    let joints = man.person.joints(&crate::man::body().build);
+    let way = (joints.wrists[1] - joints.elbows[1]) * (1.0 / (joints.wrists[1] - joints.elbows[1]).length().max(0.1));
+    let at = joints.wrists[1] + way * (0.13 * M);
+    let turn = Turn3::about_z(man.faces);
+    let size = |x: f32, y: f32, z: f32| vec3(x, y, z) * M;
+    match vice {
+        Vice::Smoke => {
+            d.block(at, size(0.09, 0.016, 0.016), Color::rgb(222, 214, 192)).orient(turn);
+            let tip = at + turn.apply(size(0.05, 0.0, 0.0));
+            d.block(tip, size(0.02, 0.02, 0.02), Color::rgb(255, 128, 48)).orient(turn);
+            d.lamp(tip, 0.9 * M, Color::rgb(255, 140, 64)).strength(if man.time < 1.8 { 3.0 } else { 1.4 });
+            for k in 0..5 {
+                let age = (man.time * 0.5 + k as f32 * 0.2).fract();
+                let up = vec3(0.03 * trig::sin(age * 9.0), 0.0, 0.5 * age) * M;
+                for piece in crate::draw::group("smoke") {
+                    d.solid(piece.name, tip + up).scale(0.05 + 0.1 * age).glass(0.35 * (1.0 - age));
+                }
+            }
+        }
+        Vice::Drink => {
+            d.block(at, size(0.08, 0.08, 0.2), Color::rgb(48, 84, 56)).orient(turn);
+        }
+        Vice::Coffee => {
+            d.block(at, size(0.09, 0.09, 0.1), Color::rgb(142, 146, 140)).orient(turn);
+        }
+        Vice::Worms => {
+            for k in 0..4 {
+                let wave = trig::sin((world.tick % 600) as f32 * 0.2 + k as f32 * 2.0) * 0.02;
+                d.block(at + turn.apply(size(0.02 * k as f32 - 0.03, wave, -0.05)), size(0.018, 0.018, 0.12), Color::rgb(196, 112, 104)).orient(turn);
+            }
+        }
     }
 }

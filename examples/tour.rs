@@ -46,6 +46,7 @@ fn main() {
             world.run.cases = k;
             world.run.night = k as i32 + 1;
             world.run.hours = 6;
+            world.run.drunk = told("drunk:").is_some();
             world.case_on = true;
             world.stages_case();
             let case = world.case().expect("it waits");
@@ -61,6 +62,28 @@ fn main() {
             world.step(&Input::NONE, &mut Vec::new());
         }
         picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_claws.png", args[2]));
+        return;
+    }
+    // `crate:1` looks at the crate, as he gets more used to it, and at each of the four.
+    if told("crate:").is_some() {
+        world.case_on = false;
+        for habit in 0..4 {
+            world.man.put(mole::place::Place::Den, mole::night::CRATE + vec2(-0.1, 0.7), -1.57);
+            world.run.habit = habit;
+            world.enters(mole::night::Scene::Crate);
+            for _ in 0..90 {
+                world.step(&Input::NONE, &mut Vec::new());
+            }
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_a{habit}.png", args[2]));
+        }
+        for vice in mole::rules::Vice::ALL {
+            world.man.begins(mole::man::Doing::Takes);
+            world.enters(mole::night::Scene::Passes(mole::night::Passes::Has(vice)));
+            for _ in 0..110 {
+                world.step(&Input::NONE, &mut Vec::new());
+            }
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_b{vice:?}.png", args[2]));
+        }
         return;
     }
     // `watches:1` looks at what each camera shows, well and badly.
