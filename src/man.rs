@@ -198,8 +198,8 @@ impl Man {
             Doing::Shoves => man.shoves(self.time),
             Doing::Blocks { struck } => man.blocks(struck),
             Doing::Hurt { from } => man.hurts(from, self.time),
-            Doing::Takes => takes(&man, self.time),
-            Doing::Listens => takes(&man, self.time.min(1.9)),
+            Doing::Takes => takes(&man, self.time, false),
+            Doing::Listens => takes(&man, self.time.min(1.9), true),
             Doing::Down => man.goes(&self.person, self.limps),
         };
         let place = self.place;
@@ -301,7 +301,8 @@ fn climbs(man: &Body, up: f32, down: bool) -> Hold {
 }
 
 /// The right hand goes to the table, then to his mouth, and then down in front of him.
-fn takes(man: &Body, time: f32) -> Hold {
+/// To his ear, it stays.
+fn takes(man: &Body, time: f32, ear: bool) -> Hold {
     let (b, cm) = (&man.build, man.cm);
     let share = |from: f32, to: f32| {
         let x = ((time - from) / (to - from)).clamp(0.0, 1.0);
@@ -317,8 +318,8 @@ fn takes(man: &Body, time: f32) -> Hold {
         pose.arm(b, side, 0.1, 0.12, 0.4, 0.1);
     }
     let rest = pose.hands[1];
-    let table = vec3(46.0, 12.0, 72.0) * cm;
-    let mouth = pose.neck + vec3(27.0, 13.0, -7.0) * cm;
+    let table = if ear { vec3(-8.0, 34.0, 128.0) } else { vec3(46.0, 12.0, 72.0) } * cm;
+    let mouth = pose.neck + if ear { vec3(6.0, 19.0, -3.0) } else { vec3(27.0, 13.0, -7.0) } * cm;
     let at = rest + (table - rest) * reaches;
     let at = at + (mouth - at) * lifts;
     let at = at + (pose.neck + vec3(36.0, 17.0, -24.0) * cm - at) * share(1.9, 2.35);

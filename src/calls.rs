@@ -13,7 +13,7 @@ use crate::{Event, USE, World, street, words};
 /// The two phones, the Works' and Edda's: where each hangs, and where he stands at it.
 pub const PHONES: [Vec3; 2] = [vec3(1.98, -5.9, 1.45), vec3(-3.36, -4.0, 1.42)];
 pub const AT_PHONES: [Vec2; 2] = [north(1.85, 4.5), north(-2.68, 3.1)];
-const SPEAKS: [f32; 2] = [-1.35, std::f32::consts::PI + 0.35];
+const SPEAKS: [f32; 2] = [2.1, 0.2];
 /// The dig at the gate, and where he digs it out.
 pub const DIG: Vec2 = north(-2.6, 29.4);
 const AT_DIG: Vec2 = north(-2.6, 27.35);
@@ -410,6 +410,34 @@ pub fn phones(d: &mut DrawList, world: &World) {
         part(d, 0.0, 0.13, 0.12, vec3(0.05, 0.03, 0.05), if rings { glow } else { Color::rgb(60, 40, 34) });
         let near = if line == 0 { vec3(0.0, 0.45, 0.2) } else { vec3(0.45, 0.0, 0.2) };
         d.lamp((at + near) * M, 1.9 * M, if rings { glow } else { Color::rgb(220, 170, 110) }).strength(if rings { 3.0 } else { 1.0 });
+    }
+    // The receiver at his ear, and its cord.
+    if let Scene::Call { line } = world.scene
+        && world.man.time > 0.5
+    {
+        let man = &world.man;
+        let build = crate::man::body().build;
+        let joints = man.person.joints(&build);
+        let head = joints.bones(&build)[2];
+        let lifted = ((man.time - 0.75) / 0.6).clamp(0.0, 1.0);
+        let ear = head.at + head.turn.apply(vec3(0.02, 0.135, -0.02) * M);
+        let at = joints.wrists[1] + (ear - joints.wrists[1]) * lifted;
+        let turn = head.turn * Turn3::about(vec3(0.0, 1.0, 0.0), 0.35);
+        let color = if line == 0 { Color::rgb(30, 30, 32) } else { Color::rgb(126, 92, 56) };
+        d.block(at, vec3(0.04, 0.045, 0.2) * M, color).orient(turn);
+        d.block(at + turn.apply(vec3(0.02, -0.012, 0.095) * M), vec3(0.075, 0.06, 0.05) * M, color).orient(turn);
+        d.block(at + turn.apply(vec3(0.03, -0.012, -0.095) * M), vec3(0.09, 0.06, 0.05) * M, color).orient(turn);
+        let (from, to) = (at + turn.apply(vec3(0.0, 0.0, -0.11) * M), (PHONES[usize::from(line)] + vec3(0.0, 0.0, -0.16)) * M);
+        let mut was = from;
+        for k in 1..=8 {
+            let share = k as f32 / 8.0;
+            let now = from + (to - from) * share + vec3(0.0, 0.0, -0.9 * share * (1.0 - share)) * M;
+            let way = now - was;
+            let flat = way.ground().length().max(0.01);
+            let along = Turn3::about_z(way.ground().angle()) * Turn3::about(vec3(0.0, 1.0, 0.0), -trig::atan2(way.z, flat));
+            d.block((was + now) * 0.5, vec3(way.length() / M, 0.012, 0.012) * M, color).orient(along).no_shadow();
+            was = now;
+        }
     }
     // Edda's wire, along the wall and up through the roof.
     let wire = Color::rgb(120, 96, 60);
