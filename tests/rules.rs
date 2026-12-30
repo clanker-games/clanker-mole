@@ -1,0 +1,122 @@
+//! The rules against the plan's scripted runs: `tests/data/nights.txt` is what `sim.py`
+//! played, night by night, with every roll of its dice, and these rules have to come to
+//! the same bars each dawn.
+
+use mole::Tuning;
+use mole::rules::{Blows, End, Run, Upgrade};
+
+fn upgrade(name: &str) -> Upgrade {
+    let own = |up: &Upgrade| format!("{up:?}").to_lowercase() == name;
+    Upgrade::ALL.into_iter().find(own).unwrap_or_else(|| panic!("no upgrade {name}"))
+}
+
+fn stands(run: &Run) -> String {
+    let on = |on: bool| u8::from(on);
+    format!(
+        "{} {} {} {} {} {} {} {} {} {}{}{}",
+        run.anger, run.wounds, run.fatigue, run.gloom, run.sus, run.scrap, run.full, run.dug, run.wrath, on(run.exhausted), on(run.despair), on(run.crippled)
+    )
+}
+
+#[test]
+fn the_nights_of_the_scripted_runs_come_out_the_same() {
+    let tuning = Tuning::default();
+    let mut rules = tuning.rules.clone();
+    // Ours alone: the scripted runs began with none.
+    rules.scrap0 = 0;
+    let (mut nights, mut runs) = (0, 0);
+    let mut run = Run::new(&rules, &[]);
+    let mut past = false;
+    for (at, line) in include_str!("data/nights.txt").lines().enumerate().skip(1) {
+        if let Some(ups) = line.strip_prefix("run ") {
+            let ups: Vec<Upgrade> = ups.split(',').filter(|up| *up != "-").map(upgrade).collect();
+            run = Run::new(&rules, &ups);
+            (runs, past) = (runs + 1, false);
+            continue;
+        }
+        if past {
+            continue;
+        }
+        let (did, dawn) = line.split_once(" = ").expect("a night");
+        let words: Vec<(&str, &str)> = did.split(' ').skip(1).filter_map(|word| word.split_once(':')).collect();
+        let of = |name: &str| words.iter().find(|(own, _)| *own == name).map(|(_, value)| *value);
+        let yes = |name: &str| of(name) == Some("1");
+        run.begins(&rules, yes("repents"));
+        let mut won = true;
+        if run.end.is_none() && yes("sleeps") {
+            run.sleeps_through(&rules);
+        }
+        let mut dice: Vec<f32> = Vec::new();
+        if let Some(choice) = of("choose") {
+            let choice: Vec<&str> = choice.split(':').collect();
+            let options = run.options(&rules, &tuning.cases[run.cases], &tuning.brutal);
+            let o = options.iter().find(|o| o.id == choice[0]).unwrap_or_else(|| panic!("line {}: no {}", at + 1, choice[0]));
+            // The scripted runs have the upgrade's 1 off apart from the button.
+            let reads = format!("{}:{}:{}:{}", o.anger, o.hours, o.fatigue, o.sus);
+            assert_eq!(reads, choice[1..].join(":"), "line {}: {}", at + 1, o.id);
+            assert_eq!(o.shut, None, "line {}: {}", at + 1, o.id);
+            let rolls: Vec<f32> = of("fight").map_or(Vec::new(), |rolls| rolls.split(',').filter_map(|roll| roll.parse().ok()).collect());
+            if run.chooses(&rules, o, rolls.first().copied().unwrap_or(1.0)) == Blows::Fight {
+                won = rolls[1] < run.wins(&rules);
+                run.fought(&rules, won);
+            }
+        }
+        if run.end.is_none() {
+            dice = of("after").map_or(Vec::new(), |rolls| rolls.split(',').filter_map(|roll| roll.parse().ok()).collect());
+            let watched = of("watched") == Some("1");
+            if watched {
+                run.watches(&rules, dice.remove(0));
+            }
+            if yes("shows_face") {
+                run.sits_among(&rules);
+            }
+            if yes("stays_home") {
+                run.stays_home(&rules);
+            }
+            for _ in 0..of("rest").map_or(0, |hours| hours.parse().expect("hours")) {
+                run.rests(&rules);
+            }
+            for _ in 0..of("dig").map_or(0, |hours| hours.parse().expect("hours")) {
+                run.digs(&rules);
+            }
+        }
+        if run.end.is_none() {
+            let mut dice = dice.into_iter();
+            run.dawns(&rules, || dice.next().expect("a roll for each"));
+        }
+        nights += 1;
+        match dawn.strip_prefix("end ") {
+            // The scripted runs dig on to the center of the Works, and this tunnel ends before.
+            _ if run.dug >= rules.wall => past = true,
+            Some(end) => {
+                let ends = match run.end {
+                    Some(End::Found) => "found",
+                    Some(End::Wrath) => "wrath",
+                    Some(End::Despair) => "despair",
+                    Some(End::Dead) => "dead",
+                    _ => "none",
+                };
+                assert_eq!(ends, end.trim_end_matches(" stands"), "line {}: won {won}", at + 1);
+            }
+            None => assert_eq!(stands(&run), dawn.trim_end_matches(" stands"), "line {}", at + 1),
+        }
+    }
+    assert!(nights > 1200 && runs == 240, "{nights} nights of {runs} runs");
+}
+
+#[test]
+fn a_night_always_has_a_button_that_is_open() {
+    let tuning = Tuning::default();
+    for (wrath, exhausted, crippled) in [(0, false, false), (1, false, false), (0, true, false), (1, true, true), (0, false, true)] {
+        for (k, case) in tuning.cases.iter().enumerate() {
+            let mut run = Run::new(&tuning.rules, &[]);
+            (run.wrath, run.exhausted, run.crippled) = (wrath, exhausted, crippled);
+            run.scrap = 0;
+            run.begins(&tuning.rules, false);
+            let options = run.options(&tuning.rules, case, &tuning.brutal);
+            assert!(options.iter().any(|o| o.shut.is_none()), "case {k}");
+let kind = |o: &&mole::rules::Shown| o.tone == mole::rules::Tone::Kind && o.shut.is_none();
+            assert!(wrath == 0 || options.iter().find(kind).is_none(), "case {k}");
+        }
+    }
+}

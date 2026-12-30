@@ -11,3 +11,164 @@ back = 3.1
 # How fast he walks, and in a hurry, in meters a second.
 pace = 1.42
 hurry = 3.0
+
+# How long he holds a button before it is pressed, in seconds: time to let go of it.
+hold = 0.85
+
+# The rules, as the plan's scripted runs have them ("FINAL VERSION" of sim.py), and the
+# start of first_playable.py. `tests/rules.rs` replays nights of those runs, so a number
+# changed here to try something fails there, and says so.
+[rules]
+nights = 7
+hours = 6
+# Every bar runs from 0 to this, and turns when it is full.
+full = 24
+anger0 = 16
+wounds0 = 8
+fatigue0 = 12
+gloom0 = 10
+sus0 = 6
+# Ours: the first night's bread costs a scrap, and with none the kind button would be dark.
+scrap0 = 1
+# Where he is found out, and from where people go quiet, the cameras turn after him and
+# two men wait at his door.
+sus_full = 20
+sus_quiet = 6
+sus_cameras = 12
+sus_door = 18
+sus_kind = 9
+sus_cold = 2
+sus_harsh = -4
+sus_amends = 2
+# Every third night one of two rules gets a step harder, by turns.
+heat_every = 3
+watch_by = 3
+dear_by = 3
+# An evening among them, and one by the stove.
+among_hours = 2
+among = 6
+among_gloom = 2
+home_hours = 2
+home_calm = 2
+home_gloom = 2
+# Anger a night brings by itself.
+grind = 2
+# How many moves in a row shift the next, by how much, and what a cost never goes below.
+streak = 2
+streak_by = 3
+least = 2
+# The most that anger moves in a night.
+night_most = 7
+# What sleep by day, an hour of rest and an hour of work do to fatigue.
+sleep = 6
+rest = 4
+work = 2
+worn = 18
+gloomy = 16
+bright = 6
+mood = 2
+heal = 2
+heals_at = 14
+# The hours of digging to the second way up, and to the wall of the Works, where this ends.
+way_up = 5
+wall = 13
+travel = 1
+find = 2
+# What a full bar turns into, and when it turns back.
+wrath_nights = 4
+wrath_ends = 7
+amends = 6
+amends_wounds = 6
+amends_fatigue = 6
+amends_help = 2
+scar = 2
+exhausted_hours = 4
+exhausted_ends = 12
+slept = 16
+slept_anger = 2
+despair_nights = 4
+despair_ends = 16
+crippled_ends = 14
+# How likely he wins a fight that nobody plays, and what losing one costs.
+win = 0.45
+win_exhausted = 0.3
+hurt_lose = 8
+# What one who is exhausted or crippled can't choose: this chance of a fight, these wounds.
+risky = 0.4
+hurts = 6
+# What is left of the chance that it goes badly, for one who watches.
+watched = 0.4
+blind = 3
+
+# The cases, one a night in this order. `later` is in how many nights it shows what came
+# of it, `bad` the chance that it went badly, and `badly` and `well` its anger and gloom.
+[[cases]]
+id = "boy"
+choices = [
+    { id = "scare", tone = "harsh", hours = 1, anger = 4, gloom = 4, later = 3, bad = 0.3, badly = [2, 2], well = [0, 0] },
+    { id = "feed", tone = "kind", hours = 1, anger = -4, gloom = -4, scrap = -1, later = 3, bad = 0.4, badly = [4, 6], well = [-2, -4] },
+    { id = "wall", tone = "cold", hours = 3, fatigue = 6, later = 3, bad = 0.1, badly = [2, 2], well = [0, 0] },
+]
+
+[[cases]]
+id = "doors"
+choices = [
+    { id = "ledger", tone = "cold", hours = 2, anger = 2, fatigue = 2, risk = 0.3, later = 3, bad = 0.4, badly = [2, 2], well = [-2, -2] },
+    { id = "money", tone = "harsh", hours = 1, anger = 6, gloom = 2, scrap = 4, risk = 0.2, later = 4, bad = 0.5, badly = [4, 6], well = [0, 0] },
+    { id = "cut", tone = "cold", hours = 3, fatigue = 8, risk = 0.1, later = 3, bad = 0.2, badly = [2, 2], well = [-2, -2] },
+]
+
+[[cases]]
+id = "ward"
+choices = [
+    { id = "cams", tone = "kind", hours = 1, anger = -4, fatigue = 2, later = 2, bad = 0.2, badly = [2, 2], well = [-2, -4] },
+    { id = "tram", tone = "cold", hours = 1, anger = 4, gloom = 2, risk = 0.1, later = 1, bad = 0.5, badly = [2, 4], well = [0, 0] },
+    { id = "cut", tone = "harsh", hours = 0, anger = 6, gloom = 4, scrap = 2, later = 1, bad = 0.5, badly = [4, 6], well = [0, 0] },
+]
+
+[[cases]]
+id = "informer"
+choices = [
+    { id = "warn", tone = "cold", hours = 2, anger = 2, fatigue = 4, risk = 0.1, later = 3, bad = 0.5, badly = [4, 4], well = [-2, -2] },
+    { id = "stop", tone = "harsh", hours = 1, anger = 8, fatigue = 2, gloom = 4, scrap = 3, risk = 0.4, later = 3, bad = 0.5, badly = [2, 4], well = [0, 0] },
+    { id = "false", tone = "cold", hours = 1, anger = 4, gloom = 2, scrap = 1, risk = 0.1, later = 4, bad = 0.4, badly = [4, 2], well = [0, -2] },
+]
+
+[[cases]]
+id = "bakery"
+choices = [
+    { id = "dig", tone = "kind", hours = 3, anger = -6, wounds = 2, fatigue = 6, gloom = -2, later = 3, bad = 0.4, badly = [4, 4], well = [-2, -4] },
+    { id = "tip", tone = "cold", hours = 1, anger = 2, gloom = 2, later = 1, bad = 0.5, badly = [4, 4], well = [0, -2] },
+    { id = "seal", tone = "harsh", hours = 1, anger = 8, fatigue = 2, gloom = 6, scrap = 2, later = 2, bad = 0.6, badly = [2, 4], well = [0, 0] },
+]
+
+[[cases]]
+id = "tape"
+choices = [
+    { id = "play", tone = "cold", hours = 1, anger = 2, gloom = 2, scrap = 1, later = 2, bad = 0.5, badly = [2, 4], well = [-2, -2] },
+    { id = "sell", tone = "harsh", hours = 1, anger = 6, scrap = 4, risk = 0.2, later = 4, bad = 0.6, badly = [4, 4], well = [0, 0] },
+    { id = "wipe", tone = "cold", hours = 0, anger = 2, fatigue = 2, gloom = 4, later = 3, bad = 0.4, badly = [2, 4], well = [0, -2] },
+]
+
+[[cases]]
+id = "gallows"
+choices = [
+    { id = "confess", tone = "kind", hours = 2, anger = -8, wounds = 2, fatigue = 4, gloom = -4, risk = 0.8, later = 2, bad = 0.2, badly = [2, 2], well = [-2, -2] },
+    { id = "break", tone = "cold", hours = 3, fatigue = 6, risk = 0.5, later = 3, bad = 0.5, badly = [4, 4], well = [-2, -2] },
+    { id = "hang", tone = "harsh", hours = 0, anger = 8, gloom = 6, scrap = 1, later = 1, bad = 0.5, badly = [2, 4], well = [0, 0] },
+]
+
+# What wrath adds to every case.
+[brutal]
+id = "brutal"
+tone = "brutal"
+hours = 1
+anger = 4
+fatigue = 2
+gloom = 4
+scrap = 3
+risk = 1.0
+later = 2
+bad = 0.6
+badly = [2, 4]
+well = [0, 0]

@@ -13,11 +13,13 @@ pub mod folk;
 pub mod man;
 pub mod moves;
 pub mod place;
+pub mod rules;
 pub mod street;
 
 use draw::Mood;
 use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man, toward};
+use rules::{Case, Choice, Rules};
 use place::{BY_HATCH, HATCH, LADDER, M, Place, RUNGS, north};
 
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
@@ -36,6 +38,10 @@ pub struct Tuning {
     pub back: f32,
     pub pace: f32,
     pub hurry: f32,
+    pub hold: f32,
+    pub rules: Rules,
+    pub cases: Vec<Case>,
+    pub brutal: Choice,
 }
 
 impl Default for Tuning {
