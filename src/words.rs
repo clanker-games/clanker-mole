@@ -1,4 +1,4 @@
-//! Everything the game says, and how each of the seven cases is staged: who stands where,
+//! Everything the game says, and how each of the six cases is staged: who stands where,
 //! and from where it is seen. The numbers of the buttons are in `tuning.toml`.
 
 use engine::prelude::*;
@@ -134,7 +134,7 @@ pub const CASES: [Staged; 6] = [
         cast: &[(Who::Guard, north(5.5, -7.5), 2.2, Way::Waits)],
         well: &[(Who::Woman, north(5.2, -8.6), 2.8, Way::Plain), (Who::Clerk, north(5.3, -9.7), -1.2, Way::Talks)],
         badly: &[(Who::Woman, north(5.7, -8.0), WEST, Way::Slumps), (Who::Guard, north(4.9, -8.9), -0.7, Way::Plain)],
-        tells: &["The Works wants the hospital's power tonight, for its machines.", "Some of that power keeps people on the ward breathing."],
+        tells: &["The Works wants the hospital's power tonight.", "Some of that power keeps people on the ward breathing."],
         said: &[
             Said {
                 id: "cams",
@@ -320,7 +320,7 @@ pub const DEEP: [&str; 5] = ["Hold {use} to dig. Five hours.", "Dust comes out o
 pub const UNDER_ROCK: &[&str] = &["Then it's dark.", "You hear them dig. You hear one of them say your name, and another tell him to stop.", "They get most of you out."];
 pub const UNDER_NOTHING: &[&str] = &["Then it's dark.", "The rock comes down where there is nothing left to break.", "This time they send for the doctor at once."];
 pub const DOCTOR: &[&str] = &["The Works sends its doctor to your den.", "\"A man with a piece missing does a piece of the work,\" he says.", "Nobody asks you."];
-pub const BUYER: &str = "A man in a clean coat stands by your stove. He buys parts.";
+pub const BUYER: &str = "A man in a clean coat is waiting in your den. He buys parts.";
 pub const NOT_SOLD: &str = "Everyone sells in the end. Good night.";
 pub const SOLD: &str = "He wraps it in a clean cloth, and pays.";
 pub const BARE: &str = "Every night is an hour shorter.";

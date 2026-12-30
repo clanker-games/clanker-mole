@@ -95,7 +95,7 @@ fn tube(d: &mut DrawList, tick: u32, label: &str) {
 fn gauge(d: &mut DrawList, world: &World, at: Vec2, bars: usize, turns: [i32; 4]) {
     let r = &world.tuning.rules;
     let long = 104.0;
-    d.round_rect(Rect::new(at.x - 7.0, at.y - 7.0, long + 88.0 + if world.turned(Bar::Anger) { 22.0 } else { 0.0 }, bars as f32 * 12.0 + 10.0), 3.0, BACK);
+    d.round_rect(Rect::new(at.x - 7.0, at.y - 7.0, long + 88.0 + if world.turned(Bar::Anger) { 32.0 } else { 0.0 }, bars as f32 * 12.0 + 10.0), 3.0, BACK);
     for (k, bar) in Bar::ALL.into_iter().enumerate().take(bars) {
         let full = world.run.long(r, bar) as f32;
         let whole = r.full as f32;

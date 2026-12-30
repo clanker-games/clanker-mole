@@ -5,7 +5,13 @@ It answers one question: does the player hesitate before pressing the button? Tw
 ## What is in it
 
 - The push: two phones that ring at once, the gate or Edda, the other call on the screens, the tape, the foreman, the gauge.
-- Seven nights with a case each, in this order: the boy, the locked doors, the ward, the informer, the bakery, the tape, the gallows.
+- Seven nights with a case each, in this order: the boy, the locked doors, the ward, the informer, the bakery, the gallows. The third night has no case: the Works sends everyone down, and the roof comes down on him.
+- The accident takes one of four places: his left arm, his right leg, his heart or his left eye. He sees at once which, and what it costs him. One scrap buys something cheap for it, a hook, a peg leg, hand bellows or a glass marble, which is half the trouble and 1 more fatigue a night. Or he goes without, and every night is an hour shorter. After three nights the Works sends its doctor and fits a bionic, whether he wants it or not.
+- Four bionics, one to a place: a robot hand, metal legs, a pump heart, a camera eye. Each is strong, and with each his gloom never goes as low again. The doctor below the wall sells them too.
+- A bench at home for what he straps on, one thing to a place: claws or gloves, braces or soles, a vest, a lens. Two scrap each, and they are his from then on.
+- A buyer, once in a run, when three things stand badly: scrap and the worst off him, for a part.
+- Numbness: from 16 anger he feels half the gloom and fatigue of what happens, and the rest comes when he is calmer.
+- Two rules of the plan's that the owner has not said yes to, each behind its own setting in `tuning.toml`: `eyes`, some nights nobody is at the screens and some nights everyone is, and `haunt`, five nights without one kind thing bring gloom.
 - The four bars, 0 to 24, which he reads at home alone, by the screens: outside there is the picture, and a dry click behind his ear when one is at five sixths or more. What a choice costs is on its button, and what each does to the picture as it fills: faces go with anger, red comes with wounds, the edges close with fatigue, color goes with gloom.
 - Suspicion, 0 to 20, which has no bar and no number. The street shows it: people nod, then they stop talking as you come near, then the cameras turn after you, then two men wait at your hatch.
 - A crate by his desk: a cigarette, a drink, coffee or live worms, one a night after the case, and one habit for all four. Each helps one bar at once and costs something the day after; from the third step of the habit a night without is worse than one with. The night after a drink the costs are marks and not numbers, `+`, `++`, `+++`, seen double.
@@ -16,12 +22,12 @@ It answers one question: does the player hesitate before pressing the button? Tw
 
 ## What it leaves out
 
-The parts, the other districts, the center, the Digger and the Miner, and whatever scrap buys. Scrap is counted and buys nothing yet.
+The other districts, the center, the Digger and the Miner, and the faster ways that cost a part.
 
 ## The rules
 
-They are the plan's `after-seven-nights-version`.
+They are the plan's `with-body-parts-version`.
 
-`src/rules.rs` is the plan's scripted runs line for line, and `tests/data/nights.txt` holds 240 of those runs, which `tests/rules.rs` plays again. `scripts/rules/trace.py FOLDER` writes that file from the folder that holds `sim.py` and `first_playable.py`.
+`src/rules.rs` is the plan's scripted runs line for line, and `tests/data/nights.txt` holds 400 of those runs, which `tests/rules.rs` plays again. `scripts/rules/trace.py FOLDER` writes that file from the folder that holds `sim.py` and `first_playable.py`.
 
-One number is the game's own: he begins with 1 scrap, where the plan begins with 0, or the kind button of the first night would be shut.
+Two things are the game's own. With something cheap for a hand, digging tires him 1 more every second hour, where the plan has half of 1 every hour. And he begins with 1 scrap, where the plan begins with 0, or the kind button of the first night would be shut.

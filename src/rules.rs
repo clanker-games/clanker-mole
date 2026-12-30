@@ -696,9 +696,15 @@ impl Run {
         r.wrath_nights + 2 * i32::from(self.has(Upgrade::Cool)) + 2 - self.wrath
     }
 
+    /// What a night given to those he hurt takes off his anger: the second time they believe
+    /// him less.
+    pub fn amends(&self, r: &Rules) -> i32 {
+        (r.amends - r.mood * (self.back + self.parts.len() as i32 / 2)).max(0)
+    }
+
     fn makes_amends(&mut self, r: &Rules) {
         // The second time they believe him less.
-        self.angers(r, -(r.amends - r.mood * (self.back + self.parts.len() as i32 / 2)).max(0), false, false);
+        self.angers(r, -self.amends(r), false, false);
         self.wounded(r, r.amends_wounds);
         self.tires(r, r.amends_fatigue);
         self.glooms(r, -r.mood);

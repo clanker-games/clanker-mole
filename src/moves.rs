@@ -217,11 +217,11 @@ impl Body {
         let mut pose = Pose::trunk(b, hips, a[LEAN], a[ASIDE]);
         pose.twist(a[HIPS], a[CHEST]);
         pose.look(a[NOD], a[TURN]);
-        for side in 0..2 {
+        for (side, &out) in out.iter().enumerate().take(2) {
             let sign = if side == 0 { -1.0 } else { 1.0 };
             let wood = side == 1 && self.leg != Leg::Whole;
-            pose.step(b, side, self.foot_at(side, wide, apart), 0.0, if wood { 0.0 } else { out[side] });
-            pose.knees[side] = vec3(1.0, sign * (0.12 + 0.7 * out[side]), 0.0);
+            pose.step(b, side, self.foot_at(side, wide, apart), 0.0, if wood { 0.0 } else { out });
+            pose.knees[side] = vec3(1.0, sign * (0.12 + 0.7 * out), 0.0);
             let k = LEFT + 4 * side;
             pose.arm(b, side, a[k], a[k + 1], a[k + 2], a[k + 3]);
         }
@@ -589,17 +589,16 @@ impl Body {
             pose.ankles[1] = vec3(pose.ankles[1].x, pose.ankles[1].y, b.ankle) + aside;
         }
         pose.feet[1] = flat;
-        let falls;
-        if on == Leg::Peg {
+        let falls = if on == Leg::Peg {
             // The hip goes up to let the peg by, and he drops onto it.
             pose.hip_right.z += 0.16 * lifted;
             pose.shift(vec3(0.0, 0.0, -0.02 * leg * on_it));
-            falls = vec3(0.02, 0.1 * on_it - 0.09 * lifted, 0.0) * b.spine;
+            vec3(0.02, 0.1 * on_it - 0.09 * lifted, 0.0) * b.spine
         } else {
             // His weight hangs from the crutch while the good leg goes by.
             pose.shift(vec3(0.0, if going { 0.03 * leg * on_it } else { 0.02 * leg }, 0.0));
-            falls = vec3(0.05 * lifted, 0.05 + 0.04 * on_it, 0.0) * b.spine;
-        }
+            vec3(0.05 * lifted, 0.05 + 0.04 * on_it, 0.0) * b.spine
+        };
         pose.neck = pose.neck + falls;
         pose.hands = pose.hands.map(|hand| hand + falls);
         if on == Leg::Crutch {

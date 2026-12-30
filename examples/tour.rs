@@ -174,6 +174,10 @@ fn main() {
             world.folk = mole::street::regulars();
             world.man.put(mole::place::Place::Street, vec2(-3.2, 1.0), -1.6);
             world.wondered = k.saturating_sub(1) as u8;
+            if let Some(eyes) = told("eyes:") {
+                world.kept.opened = true;
+                world.run.eyes = eyes.parse().expect("0, 1 or 2");
+            }
             world.sayings.clear();
             world.enters(mole::night::Scene::Free);
             for tick in 0..420 {

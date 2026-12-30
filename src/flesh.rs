@@ -259,7 +259,7 @@ impl World {
                     Worst::Bar(bar) => format!("-{by} {}", words::bar(bar).0),
                     Worst::Suspicion => "a word with those who watch you".to_string(),
                 };
-                let deal = format!("{} for one of them, and he takes the worst off you: {}, {}.", scrap(r.gear.sale), says(helped[0]), says(helped[1]));
+                let deal = format!("{} for one of them, and he takes the worst off you: {}, {}. It costs +{} wounds.", scrap(r.gear.sale), says(helped[0]), says(helped[1]), r.gear.sale_wounds);
                 let mut buttons: Vec<Button> = flesh.iter().map(|&slot| Button { words: words::own(slot).into(), note: words::lack(slot).into(), ..Button::default() }).collect();
                 buttons.push(Button { words: "Not for sale".into(), note: "He won't come twice.".into(), ..Button::default() });
                 Some(Board { name: "The buyer", tells: vec![words::BUYER.into(), deal], buttons })

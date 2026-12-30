@@ -228,6 +228,8 @@ impl Player {
                 };
                 let wants = match self.kind {
                     _ if world.scene == Scene::Calls => usize::from(!self.pulls),
+                    // One more wound would be his last.
+                    _ if world.scene == Scene::Sorry && world.run.crippled => *open.last().expect("one is open"),
                     Kind::Cruel if world.scene == Scene::Sorry => *open.last().expect("one is open"),
                     // Goes without at first, and sells only when he is that kind of man.
                     Kind::Any if matches!(world.scene, Scene::Stand | Scene::Buyer) => open[self.rng.index(open.len())],

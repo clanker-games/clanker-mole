@@ -11,7 +11,7 @@ use crate::man::{Doing, wrapped};
 use crate::place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, Place, north};
 use crate::flesh::BENCH;
 use crate::rules::{Bar, Blows, End, Gear, Later, Run, Shown, Slot, Upgrade, Vice, Why};
-use crate::{Bars, BLOCK, Event, SHOVE, SWIPE, USE, World, den, street, words};
+use crate::{Bars, BLOCK, Costs, Event, SHOVE, SWIPE, USE, World, den, street, words};
 
 /// What stays when he falls, and what a save keeps beside the run.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -235,7 +235,17 @@ impl World {
                 Some(board)
             }
             Scene::Calls => Some(plain("Two calls", &words::BOTH, &[(words::GO[0], "2 hours"), (words::GO[1], "2 hours")])),
-            Scene::Sorry => Some(plain(words::SORRY[0], &words::SORRY[1..], &words::SORRY_BUTTONS)),
+            Scene::Sorry => {
+                let mut board = plain(words::SORRY[0], &words::SORRY[1..], &words::SORRY_BUTTONS);
+                let r = &self.tuning.rules;
+                if self.run.crippled {
+                    // He would be warned of it out there, and here too.
+                    board.buttons[0].note = "They won't be gentle, and one more wound kills you.".into();
+                } else if self.tuning.costs == Costs::Plain {
+                    board.buttons[0].note = format!("The whole night: -{} anger, +{} wounds, +{} fatigue. They'll wonder where you were.", self.run.amends(r), r.amends_wounds, r.amends_fatigue);
+                }
+                Some(board)
+            }
             Scene::Tired => Some(plain("Exhausted", &words::TIRED, &words::TIRED_BUTTONS)),
             Scene::Pick => Some(Board {
                 name: "What he leaves behind",

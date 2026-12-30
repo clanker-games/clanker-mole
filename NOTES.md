@@ -12,8 +12,12 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - The first seven nights: two calls at once, the gauge, one street, your den and a tunnel to dig.
-- Seven choices, each held down before it counts, with what it costs on the button.
+- Six jobs, each held down before it counts, with what it costs on the button.
 - Nobody tells you how close they are to knowing you. Watch the street.
 - Cigarettes, drink, coffee and live worms wait on a crate at home. They help tonight.
 - You only read your bars at home. Outside, listen for the click.
+- One night the Works sends everyone down, and not all of you comes back up. Buy a hook or a peg leg, or wait for their doctor.
+- A bench at home for claws, gloves, braces, soles, a vest and a lens.
+- When things go badly, somebody comes and offers to buy a part of you.
+- The angrier you are, the less you feel. It waits for you.
 - When you fall, one of three things stays for the next man.
