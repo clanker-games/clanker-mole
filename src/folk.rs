@@ -122,6 +122,8 @@ pub enum Way {
     Sits,
     /// On the ground, the back to a wall and the knees up.
     Slumps,
+    /// Bent to something before them, with both hands.
+    Works,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -138,13 +140,15 @@ pub struct Someone {
     pub nods: f32,
     /// How high what they stand on is.
     pub up: f32,
+    /// They have stopped talking.
+    pub hushed: bool,
     pub person: Person,
 }
 
 impl Someone {
     pub fn new(who: Who, at: Vec2, faces: f32, way: Way) -> Someone {
         let feet = (at * M).at_height(Place::Street.floor(at) * M);
-        Someone { who, at, faces, way, to: None, pace: 1.1, looks: 0.0, nods: 0.0, up: 0.0, person: Person::new(&who.build(), &who.walk(), feet, faces) }
+        Someone { who, at, faces, way, to: None, pace: 1.1, looks: 0.0, nods: 0.0, up: 0.0, hushed: false, person: Person::new(&who.build(), &who.walk(), feet, faces) }
     }
 
     /// Goes on by a step. `eyes` is where they look, if at anyone.
@@ -180,6 +184,7 @@ impl Someone {
         let wave = |turns: f32| trig::sin(turns.fract() * std::f32::consts::TAU);
         let cm = CM * self.who.size();
         match self.way {
+            Way::Talks | Way::Smokes if self.hushed => {}
             Way::Plain => {}
             Way::Smokes => {
                 let up = (wave(own / 7.0) * 1.8 - 0.5).clamp(0.0, 1.0);
@@ -204,6 +209,14 @@ impl Someone {
                     pose.reach(side, pose.hips + vec3(-16.0, sign * 5.0, 4.0) * cm, vec3(-0.6, sign, 0.0));
                 }
                 pose.look(0.4, 0.0);
+            }
+            Way::Works => {
+                let pull = wave(own / 2.6);
+                pose.look(0.3, 0.0);
+                for side in 0..2 {
+                    let sign = if side == 0 { -1.0 } else { 1.0 };
+                    pose.reach(side, pose.neck + vec3(42.0 + 5.0 * pull, sign * 9.0, -28.0 + 4.0 * pull) * cm, vec3(-0.4, sign, -0.6));
+                }
             }
             Way::Slumps => {
                 let breath = wave(own / 5.0) * 0.8;

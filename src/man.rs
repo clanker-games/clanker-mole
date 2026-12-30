@@ -92,7 +92,18 @@ impl Man {
         (self.place, self.at, self.faces, self.yaw, self.up, self.vel) = (place, at, faces, faces, 0.0, Vec2::ZERO);
         self.goes_by = faces;
         self.pitch = 0.15;
+        if self.person.limp.is_some() {
+            return self.stands_up(at, faces);
+        }
         self.person.put(self.feet(), faces);
+    }
+
+    /// Gets up from the ground at once: the picture is dark, or has been cut.
+    pub fn stands_up(&mut self, at: Vec2, faces: f32) {
+        let man = body();
+        self.at = at;
+        self.person = Person::new(&man.build, &man.walk(self.limps), self.feet(), faces);
+        self.begins(Doing::Walks);
     }
 
     pub fn begins(&mut self, doing: Doing) {

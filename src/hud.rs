@@ -1,0 +1,491 @@
+//! What is drawn over the picture: the gauge behind his ear, the hours, where to go, what
+//! is said, the buttons of a choice, and words on black. No line of it says how near they
+//! are to knowing him: the street does that.
+
+use engine::prelude::*;
+
+use crate::letters::{HUGE, Hand, SAID, SMALL, TITLE};
+use crate::night::{Board, Button, Card, LETTERS, Passes, Scene};
+use crate::place::M;
+use crate::rules::{Bar, End, Tone};
+use crate::{CANVAS_SIZE, World, words};
+
+const W: f32 = CANVAS_SIZE.0 as f32;
+const H: f32 = CANVAS_SIZE.1 as f32;
+
+pub const INK: Color = Color::hex(0xe8_e0_cc);
+const DIM: Color = Color::hex(0x98_92_80);
+const AMBER: Color = Color::hex(0xe0_a8_54);
+const WORSE: Color = Color::hex(0xe0_7c_5c);
+const BETTER: Color = Color::hex(0x94_c8_ac);
+const BACK: Color = Color::rgba(10, 12, 11, 205);
+
+fn bar_color(bar: Bar) -> Color {
+    Color::hex(match bar {
+        Bar::Anger => 0xc8_50_38,
+        Bar::Wounds => 0xa8_34_40,
+        Bar::Fatigue => 0xc0_98_4c,
+        Bar::Gloom => 0x6c_80_94,
+    })
+}
+
+fn middle(d: &mut DrawList, hand: &Hand, y: f32, text: &str, color: Color, tag: &'static str) {
+    hand.say(d, vec2((W - hand.wide(text)) / 2.0, y), text, color, tag);
+}
+
+fn faded(color: Color, share: f32) -> Color {
+    Color::rgba(color.r, color.g, color.b, (f32::from(color.a) * share.clamp(0.0, 1.0)) as u8)
+}
+
+/// The edges go dark as he tires, in steps.
+fn tired(d: &mut DrawList, fatigue: f32) {
+    if fatigue <= 0.0 {
+        return;
+    }
+    for step in 0..4 {
+        let in_by = (34.0 + 30.0 * fatigue) * (1.0 - step as f32 * 0.24);
+        let dark = Color::rgba(4, 5, 5, (46.0 * fatigue) as u8 + 8);
+        let (x, y) = (in_by * 1.5, in_by * 0.72);
+        d.rect(Rect::new(0.0, 0.0, W, y), dark);
+        d.rect(Rect::new(0.0, H - y, W, y), dark);
+        d.rect(Rect::new(0.0, y, x, H - 2.0 * y), dark);
+        d.rect(Rect::new(W - x, y, x, H - 2.0 * y), dark);
+    }
+}
+
+/// What a bad camera and a bad wire do to a picture.
+fn tube(d: &mut DrawList, tick: u32, label: &str) {
+    let (left, wide) = (80.0, 480.0);
+    let black = Color::rgb(3, 4, 4);
+    for k in 0..90 {
+        d.rect(Rect::new(left, k as f32 * 4.0, wide, 1.4), Color::rgba(0, 0, 0, 78));
+    }
+    let slow = tick / 5;
+    for k in 0..46 {
+        let own = slow * 97 + k * 3;
+        let (x, y) = (crate::draw::hash(own), crate::draw::hash(own + 1));
+        let light = crate::draw::hash(own + 2);
+        let color = if light > 0.5 { Color::rgba(190, 204, 196, 26) } else { Color::rgba(0, 0, 0, 60) };
+        d.rect(Rect::new(left + x * wide, (y * H).floor(), 6.0 + 60.0 * light, 1.6), color);
+    }
+    // A bar rolls down it.
+    let y = (tick as f32 * 0.9) % (H + 90.0) - 90.0;
+    d.rect(Rect::new(left, y, wide, 54.0), Color::rgba(200, 220, 210, 13));
+    d.rect(Rect::new(left, y + 54.0, wide, 3.0), Color::rgba(0, 0, 0, 90));
+    d.rect(Rect::new(0.0, 0.0, left, H), black);
+    d.rect(Rect::new(left + wide, 0.0, left, H), black);
+    let pale = Color::rgb(196, 210, 202);
+    SAID.say(d, vec2(left + 12.0, 12.0), label, pale, "hud");
+    if tick / 30 % 2 == 0 {
+        d.round_rect(Rect::new(left + wide - 22.0, 12.0, 8.0, 8.0), 4.0, Color::rgb(196, 60, 48));
+    }
+}
+
+/// The four bars. `turns` is what the button that he is at would do to each.
+fn gauge(d: &mut DrawList, world: &World, at: Vec2, bars: usize, turns: [i32; 4]) {
+    let r = &world.tuning.rules;
+    let long = 104.0;
+    d.round_rect(Rect::new(at.x - 7.0, at.y - 7.0, long + 88.0, bars as f32 * 12.0 + 10.0), 3.0, BACK);
+    for (k, bar) in Bar::ALL.into_iter().enumerate().take(bars) {
+        let full = world.run.long(r, bar) as f32;
+        let whole = r.full as f32;
+        let mut now = world.shown[k];
+        // Near its end a needle shakes.
+        if now >= whole * 0.83 || world.turned(bar) {
+            now = (now + (crate::draw::hash(world.tick / 3 + k as u32 * 50) - 0.5) * 0.7).clamp(0.0, full);
+        }
+        let y = at.y + k as f32 * 12.0;
+        let turned = world.turned(bar);
+        let (name, _) = if turned { words::turned(bar) } else { words::bar(bar) };
+        SMALL.print(d, vec2(at.x, y - 0.5), name, if turned { WORSE } else { INK }, "hud");
+        let x = at.x + 54.0;
+        let unit = long / whole;
+        d.rect(Rect::new(x, y, unit * full, 6.0), Color::rgb(34, 36, 33));
+        d.rect(Rect::new(x, y, unit * now, 6.0), bar_color(bar));
+        let by = turns[k];
+        if by != 0 {
+            let to = (now + by as f32).clamp(0.0, full);
+            let (from, to) = (now.min(to), now.max(to));
+            let blink = world.tick / 14 % 2 == 0;
+            let color = if by > 0 { WORSE } else { BETTER };
+            d.rect(Rect::new(x + unit * from, y, unit * (to - from), 6.0), faded(color, if blink { 1.0 } else { 0.62 }));
+        }
+        // A tick each quarter.
+        for q in 1..4 {
+            d.rect(Rect::new(x + unit * whole * 0.25 * q as f32, y, 0.7, 6.0), Color::rgba(0, 0, 0, 120));
+        }
+        let number = if bar == Bar::Anger && turned { format!("{} nights", world.run.wrath_left(r).max(0)) } else { format!("{}", world.run.bar(bar)) };
+        let number = if number == "1 nights" { "1 night".to_string() } else { number };
+        SMALL.print(d, vec2(x + long + 4.0, y - 0.5), number, if turned { WORSE } else { DIM }, "hud");
+    }
+}
+
+/// Tonight's hours, a valve each, and the clock.
+fn hours(d: &mut DrawList, world: &World, spends: i32) {
+    let r = &world.tuning.rules;
+    let left = world.run.hours.max(0);
+    let night = format!("Night {}", world.run.night);
+    // The night goes from nine to three.
+    let gone = r.hours - left;
+    let clock = (21 + gone) % 24;
+    let clock = match clock {
+        0 => "12 AM".to_string(),
+        1..=11 => format!("{clock} AM"),
+        _ => format!("{} PM", clock - 12),
+    };
+    let wide = 128.0;
+    let x = W - wide - 10.0;
+    d.round_rect(Rect::new(x - 6.0, 8.0, wide + 8.0, 36.0), 3.0, BACK);
+    SAID.print(d, vec2(x, 13.0), &night, INK, "hud");
+    SAID.print(d, vec2(x + wide - 4.0 - SAID.wide(&clock), 13.0), &clock, AMBER, "hud");
+    for k in 0..r.hours {
+        let at = Rect::new(x + k as f32 * 21.0, 28.0, 16.0, 10.0);
+        let lit = k < left;
+        let goes = lit && k >= left - spends;
+        let color = if goes { faded(WORSE, if world.tick / 14 % 2 == 0 { 1.0 } else { 0.5 }) } else if lit { AMBER } else { Color::rgb(44, 44, 38) };
+        d.round_rect(at, 3.0, Color::rgb(24, 25, 22));
+        d.round_rect(Rect::new(at.x + 2.5, at.y + 2.0, 11.0, 6.0), 2.5, color);
+    }
+}
+
+/// What a button costs, in its own colors: worse is one, better the other.
+fn costs(d: &mut DrawList, at: Vec2, button: &Button, dim: f32) {
+    let Some(o) = &button.shown else { return };
+    let mut x = at.x;
+    let mut part = |text: String, color: Color| {
+        SMALL.print(d, vec2(x, at.y), &text, faded(color, dim), "hud");
+        x += SMALL.wide(&text) + 9.0;
+    };
+    part(match o.hours {
+        0 => "no time".to_string(),
+        1 => "1 hour".to_string(),
+        n => format!("{n} hours"),
+    }, INK);
+    for (by, name) in [(o.anger, "anger"), (o.wounds, "wounds"), (o.fatigue, "fatigue"), (o.gloom, "gloom")] {
+        if by != 0 {
+            part(format!("{by:+} {name}"), if by > 0 { WORSE } else { BETTER });
+        }
+    }
+    if o.scrap != 0 {
+        part(format!("{:+} scrap", o.scrap), AMBER);
+    }
+}
+
+fn board(d: &mut DrawList, world: &World, board: &Board) {
+    let wide = if world.scene == Scene::Pick { 330.0 } else { 318.0 };
+    let x = W - wide - 12.0;
+    let inner = wide - 20.0;
+    let small = world.scene == Scene::Case;
+    // How high it all is, so it stands in the middle.
+    let words_of = |button: &Button| SAID.wrap(&button.words, inner);
+    let high = |button: &Button| {
+        let cost = if button.shown.is_some() { 11.0 } else { 0.0 };
+        let note = button.shut.unwrap_or(&button.note);
+        let note = if note.is_empty() { 0.0 } else { SMALL.wrap(note, inner).len() as f32 * SMALL.pitch + 1.0 };
+        words_of(button).len() as f32 * 11.5 + cost + note + 11.0
+    };
+    let tells: Vec<String> = board.tells.iter().flat_map(|line| SAID.wrap(line, wide)).collect();
+    let title = if board.name.is_empty() { 0.0 } else { 23.0 };
+    let head = title + tells.len() as f32 * SAID.pitch + 6.0;
+    let all: f32 = head + board.buttons.iter().map(|button| high(button) + 4.0).sum::<f32>();
+    let picked = board.buttons.get(usize::from(world.pick));
+    let whys: Vec<String> = picked.and_then(|button| button.shown.as_ref()).map_or(Vec::new(), |o| o.why.iter().flat_map(|&why| SMALL.wrap(words::why(why).1, wide)).collect());
+    let hint = "Hold {use} to choose";
+    let all_with = all + whys.len() as f32 * SMALL.pitch + 20.0;
+    let low = if small { 52.0 } else { 20.0 };
+    let mut y = ((H - all_with) / 2.0).max(low).min((H - all_with - 4.0).max(6.0));
+    d.gradient(Rect::new(x - 60.0, 0.0, 60.0, H), &[Color::rgba(6, 8, 7, 0), Color::rgba(6, 8, 7, 40), Color::rgba(6, 8, 7, 80), Color::rgba(6, 8, 7, 120), Color::rgba(6, 8, 7, 150)]);
+    d.rect(Rect::new(x, 0.0, W - x, H), Color::rgba(6, 8, 7, 150));
+    if !board.name.is_empty() {
+        TITLE.say(d, vec2(x, y), board.name, AMBER, "hud");
+        y += title;
+    }
+    for line in &tells {
+        SAID.say(d, vec2(x, y), line, INK, "hud");
+        y += SAID.pitch;
+    }
+    y += 6.0;
+    for (k, button) in board.buttons.iter().enumerate() {
+        let own = high(button);
+        let on = k == usize::from(world.pick);
+        let open = button.shut.is_none();
+        let box_ = Rect::new(x, y, wide, own);
+        d.round_rect(box_, 3.0, if on { Color::rgba(44, 42, 34, 235) } else { Color::rgba(17, 19, 17, 225) });
+        if on {
+            let share = (world.held / world.tuning.hold).clamp(0.0, 1.0);
+            if share > 0.0 {
+                d.round_rect(Rect::new(x, y, (wide * share).max(4.0), own), 3.0, Color::rgba(196, 88, 52, 130));
+            }
+            d.rect(Rect::new(x, y + 2.0, 3.0, own - 4.0), if open { AMBER } else { DIM });
+        }
+        let dim = if open { 1.0 } else { 0.5 };
+        let mut line = y + 6.0;
+        for text in words_of(button) {
+            SAID.print(d, vec2(x + 10.0, line), text, faded(if on { Color::hex(0xff_f6_e0) } else { INK }, dim), "hud");
+            line += 11.5;
+        }
+        line += 1.0;
+        if button.shown.is_some() {
+            costs(d, vec2(x + 10.0, line), button, dim);
+            line += 11.0;
+        }
+        let color = match button.shown.as_ref().map(|o| o.tone) {
+            _ if !open => WORSE,
+            Some(Tone::Harsh | Tone::Brutal) => Color::hex(0xc8_9c_60),
+            Some(Tone::Kind) => Color::hex(0xd4_c0_e0),
+            _ => DIM,
+        };
+        for text in SMALL.wrap(button.shut.unwrap_or(&button.note), inner) {
+            SMALL.print(d, vec2(x + 10.0, line), text, color, "hud");
+            line += SMALL.pitch;
+        }
+        y += own + 4.0;
+    }
+    y += 3.0;
+    for line in whys {
+        SMALL.say(d, vec2(x, y), line, DIM, "hud");
+        y += SMALL.pitch;
+    }
+    SMALL.say(d, vec2(x, y + 5.0), hint, DIM, "hud");
+}
+
+/// Words on black, a letter after the other.
+fn card(d: &mut DrawList, world: &World, card: Card) {
+    d.rect(Rect::new(0.0, 0.0, W, H), Color::rgb(6, 7, 6));
+    let lines = world.card_lines(card);
+    let mut left = (world.since * LETTERS) as usize;
+    let paper = matches!(card, Card::Paper { .. });
+    let head = match card {
+        Card::End { end } => match end {
+            End::Found => "FOUND OUT",
+            End::Wrath => "WRATH",
+            End::Despair => "DESPAIR",
+            End::Dead => "KILLED",
+            End::Stands => "SEVEN NIGHTS",
+        },
+        _ => "",
+    };
+    let mut rows: Vec<(String, bool)> = Vec::new();
+    for (k, line) in lines.iter().enumerate() {
+        let big = paper && k == 0;
+        rows.extend(if big { TITLE.wrap(line, 480.0) } else { SAID.wrap(line, 400.0) }.into_iter().map(|row| (row, big)));
+        rows.push((String::new(), false));
+    }
+    rows.pop();
+    let pitch = 14.0;
+    let high = rows.iter().map(|(row, big)| if *big { 24.0 } else if row.is_empty() { 9.0 } else { pitch }).sum::<f32>();
+    let mut y = (H - high) / 2.0 - 10.0;
+    if paper {
+        // The evening paper, pinned up.
+        d.rect(Rect::new(92.0, y - 34.0, W - 184.0, high + 62.0), Color::rgb(120, 114, 98));
+        d.rect(Rect::new(100.0, y - 13.0, W - 200.0, 1.0), Color::rgb(60, 56, 48));
+        SMALL.print(d, vec2(102.0, y - 26.0), "THE EVENING PAPER", Color::rgb(48, 44, 38), "hud");
+        let price = "late edition";
+        SMALL.print(d, vec2(W - 102.0 - SMALL.wide(price), y - 26.0), price, Color::rgb(48, 44, 38), "hud");
+    }
+    if !head.is_empty() {
+        middle(d, &HUGE, y - 58.0, head, if head == "SEVEN NIGHTS" { AMBER } else { WORSE }, "hud");
+    }
+    for (row, big) in rows {
+        if row.is_empty() {
+            y += 9.0;
+            continue;
+        }
+        let shown: String = row.chars().take(left).collect();
+        left = left.saturating_sub(row.len());
+        let hand = if big { &TITLE } else { &SAID };
+        let x = (W - hand.wide(&row)) / 2.0;
+        let color = if paper { Color::rgb(26, 24, 20) } else { INK };
+        if !shown.is_empty() {
+            hand.print(d, vec2(x, y), shown, color, "hud");
+        }
+        y += if big { 24.0 } else { pitch };
+    }
+    let typed = world.since * LETTERS >= lines.iter().map(String::len).sum::<usize>() as f32;
+    if card == Card::Dawn {
+        gauge(d, world, vec2((W - 192.0) / 2.0 + 7.0, H - 84.0), 4, [0; 4]);
+        let night = format!("After night {}", world.run.night);
+        middle(d, &SMALL, 34.0, &night, DIM, "hud");
+    }
+    if typed && world.tick / 30 % 3 < 2 {
+        middle(d, &SMALL, H - 18.0, "{use} Go on", DIM, "hud");
+    }
+}
+
+/// A line at the foot of the picture, with who says it.
+fn saying(d: &mut DrawList, who: &str, text: &str, y: f32) {
+    let wide = 420.0;
+    let lines = SAID.wrap(text, wide);
+    let name = if who.is_empty() { 0.0 } else { 12.0 };
+    let high = lines.len() as f32 * SAID.pitch + name + 9.0;
+    let longest = lines.iter().map(|line| SAID.wide(line)).fold(SMALL.wide(who), f32::max);
+    let x = (W - longest) / 2.0;
+    d.round_rect(Rect::new(x - 9.0, y - high, longest + 18.0, high), 3.0, BACK);
+    let mut at = y - high + 6.0;
+    if !who.is_empty() {
+        SMALL.print(d, vec2(x, at), who, AMBER, "hud");
+        at += name;
+    }
+    for line in lines {
+        SAID.print(d, vec2(x, at), line, INK, "hud");
+        at += SAID.pitch;
+    }
+}
+
+/// Where to go: a mark over the place, or at the edge of the picture on its side.
+fn goal(d: &mut DrawList, world: &World) {
+    let Some((at, words)) = world.goal() else { return };
+    let up = world.man.place.floor(at) + 2.25;
+    let camera = world.camera();
+    let seen = camera.project((at * M).at_height(up * M), CANVAS_SIZE);
+    let to = match seen {
+        Some(to) => to,
+        None => {
+            let ahead = (camera.at - camera.from).ground();
+            let side = ahead.perpendicular().dot(at * M - camera.from.ground());
+            vec2(if side > 0.0 { W } else { 0.0 }, 120.0)
+        }
+    };
+    let to = vec2(to.x.clamp(20.0, W - 20.0), to.y.clamp(56.0, H - 90.0));
+    let far = world.man.at.distance(at);
+    if far > 1.6 || world.man.place == crate::place::Place::Den {
+        let bob = trig::sin((world.tick % 90) as f32 / 90.0 * std::f32::consts::TAU) * 2.0;
+        let at = to + vec2(0.0, bob);
+        d.triangle(at + vec2(-7.0, -11.0), at + vec2(7.0, -11.0), at + vec2(0.0, 1.5), Color::rgba(8, 10, 9, 200));
+        d.triangle(at + vec2(-5.0, -10.0), at + vec2(5.0, -10.0), at, AMBER);
+    }
+    let lines = SAID.wrap(words, 250.0);
+    d.round_rect(Rect::new(8.0, 8.0, 262.0, lines.len() as f32 * SAID.pitch + 9.0), 3.0, BACK);
+    for (k, line) in lines.iter().enumerate() {
+        SAID.print(d, vec2(14.0, 14.0 + k as f32 * SAID.pitch), line, INK, "hud");
+    }
+}
+
+pub fn draw(d: &mut DrawList, world: &World) {
+    if let Scene::Card(which) = world.scene {
+        return card(d, world, which);
+    }
+    let mood = world.mood();
+    if world.on_tube() {
+        let label = if world.scene == Scene::Tape { "CAMERA 7   8:51 PM" } else { "CAMERA 3   LIVE" };
+        tube(d, world.tick, label);
+    } else {
+        tired(d, mood.fatigue);
+    }
+    if world.dark > 0.0 {
+        d.rect(Rect::new(0.0, 0.0, W, H), Color::rgba(3, 4, 4, (world.dark * 255.0) as u8));
+    }
+    let foot = vec2(17.0, H - 57.0);
+    let board_now = world.board();
+    let mut turns = [0; 4];
+    let mut spends = 0;
+    if let Some(o) = board_now.as_ref().and_then(|board| board.buttons.get(usize::from(world.pick))).filter(|button| button.shut.is_none()).and_then(|button| button.shown.as_ref()) {
+        turns = [o.anger, o.wounds, o.fatigue, o.gloom];
+        spends = o.hours;
+    }
+    let plays = !matches!(world.scene, Scene::Points | Scene::Tape | Scene::Claws | Scene::Gauge { .. } | Scene::Falls { .. } | Scene::Pick);
+    if plays {
+        gauge(d, world, foot, 4, turns);
+        hours(d, world, spends);
+    }
+    if let Some(board_now) = &board_now {
+        board(d, world, board_now);
+    }
+    match world.scene {
+        Scene::Gauge { bar } => {
+            let bars = usize::from(bar).min(3) + 1;
+            // It flickers as it comes on.
+            let on = world.since > 0.5 || world.tick / 3 % 2 == 0;
+            gauge(d, world, foot, if on { bars } else { bars - 1 }, [0; 4]);
+            let text = Bar::ALL.get(usize::from(bar)).map_or(words::GAUGE_LAST, |&bar| words::bar(bar).1);
+            saying(d, "The gauge", text, 282.0);
+            middle(d, &SMALL, H - 16.0, "{use} Go on", DIM, "hud");
+        }
+        Scene::Dusk => {
+            let share = (world.since * 2.0).min((2.6 - world.since) * 2.0).clamp(0.0, 1.0);
+            let text = format!("NIGHT {}", world.run.night);
+            HUGE.print(d, vec2((W - HUGE.wide(&text)) / 2.0, 92.0), text, faded(INK, share), "hud");
+        }
+        Scene::Points => {
+            if world.tram.is_none_or(|tram| tram.at < 0.0) {
+                goal(d, world);
+                let near = world.man.at.distance(crate::night::AT_LEVER) < 1.1;
+                if near && world.tram.is_some_and(|tram| !tram.pulled) {
+                    let text = "Hold {use} to pull the lever";
+                    let wide = SAID.wide(text);
+                    let x = (W - wide) / 2.0;
+                    d.round_rect(Rect::new(x - 9.0, 322.0, wide + 18.0, 21.0), 3.0, BACK);
+                    let share = (world.held / world.tuning.hold).clamp(0.0, 1.0);
+                    d.rect(Rect::new(x - 9.0, 340.0, (wide + 18.0) * share, 3.0), WORSE);
+                    SAID.print(d, vec2(x, 329.0), text, INK, "hud");
+                } else if world.since < 14.0 && !near {
+                    middle(d, &SMALL, H - 16.0, "WASD or the left stick to walk, the mouse or the right stick to look, {hurry} to hurry", DIM, "hud");
+                }
+            }
+        }
+        Scene::Tape => {
+            let which = usize::from(world.since > 4.6);
+            saying(d, "", words::TAPE[which], 336.0);
+        }
+        Scene::Free => {
+            goal(d, world);
+            if let Some((_, line)) = world.spot() {
+                let hand = &SAID;
+                let lines = hand.wrap(&line, 330.0);
+                let wide = lines.iter().map(|line| hand.wide(line)).fold(0.0, f32::max);
+                let high = lines.len() as f32 * 13.0 + 9.0;
+                let x = (W - wide) / 2.0 + 70.0;
+                d.round_rect(Rect::new(x - 9.0, H - 14.0 - high, wide + 18.0, high), 3.0, BACK);
+                for (k, text) in lines.iter().enumerate() {
+                    hand.print(d, vec2(x, H - 7.0 - high + k as f32 * 13.0), text, INK, "hud");
+                }
+            }
+        }
+        Scene::After { blows, slipped, .. } => {
+            let (_, said) = world.pressed();
+            let mut text = said.after.to_string();
+            if blows {
+                text += " Then somebody steps out of the dark.";
+            } else if slipped {
+                text += " You hear boots, and you're down your tunnel before they turn the corner.";
+            }
+            saying(d, "", &text, 296.0);
+            if world.since > 0.9 {
+                middle(d, &SMALL, H - 14.0, "{use} Go on", DIM, "hud");
+            }
+        }
+        Scene::Fight => {
+            if let Some(brawl) = &world.brawl
+                && brawl.over.is_none()
+            {
+                middle(d, &SAID, 330.0, "{swipe} swipe   {block} hold to block   {shove} shove", INK, "hud");
+                let told = match brawl.does {
+                    crate::brawl::His::Winds => "He swings. Block it.",
+                    crate::brawl::His::Covers => "His guard is up. Shove him.",
+                    _ => "",
+                };
+                middle(d, &SAID, 312.0, told, AMBER, "hud");
+            }
+        }
+        Scene::Watch if world.on_tube() => {
+            if let Some(later) = world.run.due().filter(|later| later.seen.is_some()) {
+                let said = words::case(&later.case).said(&later.id);
+                let bad = later.seen == Some(true);
+                saying(d, "", if bad { said.badly } else { said.well }, 326.0);
+                if world.since > 4.0 {
+                    middle(d, &SMALL, H - 14.0, "{use} Get up", DIM, "hud");
+                }
+            }
+        }
+        Scene::Passes(Passes::Amends) => saying(d, "", "You carry coal, mend a roof, and say nothing. Some of them let you.", 282.0),
+        Scene::Passes(Passes::Among) => saying(d, "", "Cards, their gin and their jokes. You laugh when they do.", 282.0),
+        Scene::Passes(Passes::Home) => saying(d, "", "The stove ticks. For a while nobody wants anything from you.", 282.0),
+        _ => {}
+    }
+    if let Some(line) = world.sayings.first()
+        && !matches!(world.scene, Scene::Case | Scene::After { .. } | Scene::Watch | Scene::Fight | Scene::Passes(_))
+        && line.time > 0.0
+    {
+        saying(d, &line.who, &line.text, if world.scene == Scene::Points { 312.0 } else { 286.0 });
+    }
+}

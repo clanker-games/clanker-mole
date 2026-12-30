@@ -15,6 +15,9 @@ hurry = 3.0
 # How long he holds a button before it is pressed, in seconds: time to let go of it.
 hold = 0.85
 
+# Where a new game begins: "push", as a player does, or "night", on the first night.
+begin = "push"
+
 # The rules, as the plan's scripted runs have them ("FINAL VERSION" of sim.py), and the
 # start of first_playable.py. `tests/rules.rs` replays nights of those runs, so a number
 # changed here to try something fails there, and says so.

@@ -251,7 +251,7 @@ pub fn someone(d: &mut DrawList, someone: &Someone, anger: f32) {
 
 pub fn folk(d: &mut DrawList, who: crate::folk::Who, joints: &Joints, anger: f32) {
     let names = who.pieces();
-    let head = if anger < 0.55 { 9 } else if anger < 1.0 { 10 } else { 11 };
+    let head = if anger < 0.75 { 9 } else if anger < 1.0 { 10 } else { 11 };
     // By the order of `Part`.
     const PIECES: [usize; 15] = [1, 0, 9, 2, 2, 3, 3, 4, 5, 6, 6, 7, 7, 8, 8];
     for (k, bone) in joints.bones(&who.build()).iter().enumerate() {
@@ -270,8 +270,10 @@ pub fn world(d: &mut DrawList, world: &World) {
 pub fn seen(d: &mut DrawList, world: &World, camera: Camera3) {
     let man = &world.man;
     let mood = world.mood();
-    light(d, camera, man.place, mood);
-    match man.place {
+    let tube = world.on_tube();
+    let place = if tube { Place::Street } else { man.place };
+    light(d, camera, place, mood);
+    match place {
         Place::Street => {
             pieces(d, STREET);
             lamps(d, STREET_LAMPS, mood, world.tick);
@@ -285,9 +287,14 @@ pub fn seen(d: &mut DrawList, world: &World, camera: Camera3) {
         }
     }
     let near = (camera.from - (man.at * M).at_height(camera.from.z)).length() < 0.55 * M;
-    if !near {
+    if !near && !tube && world.scene != crate::night::Scene::Pick {
         lodger(d, man, world.gauged());
     }
     d.end_scene();
-    finish(d, man.place, mood);
+    if tube {
+        // A bad camera has no color, and burns out what is bright.
+        d.finish().glow(4, 1.6).tone(1.32, 0.0).wash(Color::rgba(200, 224, 208, 34), Color::rgba(16, 24, 20, 60));
+    } else {
+        finish(d, place, mood);
+    }
 }
