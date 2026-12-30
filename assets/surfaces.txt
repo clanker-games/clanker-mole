@@ -1,10 +1,9 @@
 # The patterns of walls and floors, written by scripts/art/export.py.
-surface wall_0  planks 6.72 2.72 0.48  steps 0 -1
-surface wall_1  planks 5.44 3.84 0.8  steps 0 -1
-surface wall_2  streaks 5 42 0  steps -1 0 0
-surface wall_3  planks 14.4 14.4 0.8  steps 0 -1
-surface wall_4  planks 48 3.84 0.48  steps 0 -1
-surface wall_5  noise 8  steps -1 0 0 1
-surface wall_6  grid 3.2 256 1.28  steps 0 -1
-surface wall_7  planks 6.4 2.56 0.48  steps 0 -1
-surface wall_8  planks 28.8 3.84 0.48  steps 0 -1
+surface wall_0  planks 13 5 1  steps 0 -1
+surface wall_1  planks 11 8 2  steps 0 -1
+surface wall_2  streaks 11 83 0  steps -1 0 0
+surface wall_3  planks 29 29 2  steps 0 -1
+surface wall_4  planks 96 8 1  steps 0 -1
+surface wall_5  noise 16  steps -1 0 0 1
+surface wall_6  grid 6 256 3  steps 0 -1
+surface wall_7  planks 58 8 1  steps 0 -1

@@ -346,8 +346,8 @@ def build(seed=4,near=False,more=False):
     s.box(2.2,6.3,.0,3.0,7.0,.02,soot,ink=False);[s.box(2.25+.13*i,6.35,.02,2.3+.13*i,6.95,.03,iron.k(1.4),ink=False) for i in range(6)]
     # people who live here
     coats=(M(42,37,32),M(50,44,34),M(34,36,34));skin=M(142,112,94);sk2=M(124,104,92)
-    # one who has nowhere to go, under a sheet of tin
-    with s.at(mv(-6.05,3.1,.15)): s.box(-.4,-.5,0,.5,.55,.06,paper[1].k(.6));s.ball(.0,.0,.3,.36,coats[1].k(.6),n=8,k=5,sz=.85);s.ball(.12,-.02,.72,.13,sk2,n=7,k=5);s.cyl(.1,-.02,.76,.9,.14,M(30,28,26),.1,n=7);s.tube((.2,-.2,.2),(.62,-.25,.1),.09,M(36,34,32),n=5);s.tube((.2,.2,.2),(.6,.25,.1),.09,M(36,34,32),n=5)
+    # where one sits who has nowhere to go: the game has the one
+    with s.at(mv(-6.05,3.1,.15)): s.box(-.4,-.5,0,.5,.55,.06,paper[1].k(.6))
     more_street(s,house,wood,iron,rust,amber,brick,plas,trim,kerb)
     mirror(s,-9,36,lamps=(0,1))
     s.quad((-46,-18,-.012 if not more else -.045),(46,-18,-.012 if not more else -.045),(46,75,-.012 if not more else -.045),(-46,75,-.012 if not more else -.045),M(47,47,36,cover=.52))

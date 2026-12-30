@@ -60,5 +60,8 @@ def smoke(s): # a puff, laid as glass
     s.ball(0,0,0,.5,M(70,70,64,0,cover=.3),n=7,k=5)
 def clod(s): s.ball(0,0,0,.09,earth.k(1.2),n=5,k=4)
 def spill(s): s.tri((-.1,0,0),(.1,.02,0),(0,.1,.01),M(98,92,76))
-PROPS={f.__name__:f for f in (cam_head,tram,hut,lever,lever_arm,pickers,hatch_open,fallen,scaffold,chair,stool,smoke,clod)}
+def blot(s): # the soft dark under one who stands, as glass
+    for r,c in ((.42,.26),(.28,.3)):
+        for i in range(12): a=6.2832*i/12;b=6.2832*(i+1)/12;s.tri((0,0,.012+.01*(r<.3)),(r*math.cos(a),r*math.sin(a),.012+.01*(r<.3)),(r*math.cos(b),r*math.sin(b),.012+.01*(r<.3)),M(8,10,9,0,cover=c))
+PROPS={f.__name__:f for f in (cam_head,tram,hut,lever,lever_arm,pickers,hatch_open,fallen,scaffold,chair,stool,smoke,clod,blot)}
 PROPS['cam_on']=cam_eye(True);PROPS['cam_off']=cam_eye(False)

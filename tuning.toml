@@ -1,1 +1,13 @@
-bg_color = "#202838"
+# The numbers a person tunes while watching. `cargo play` reads this file again as it is saved.
+
+# What the canvas is cleared to, under everything.
+bg_color = "#070908"
+# How far the view turns for each count of the mouse, in radians.
+look_speed = 0.0024
+# From the top of the picture to its bottom, in radians.
+view_angle = 0.86
+# How far behind him the eye is in the street, in meters.
+back = 3.1
+# How fast he walks, and in a hurry, in meters a second.
+pace = 1.42
+hurry = 3.0

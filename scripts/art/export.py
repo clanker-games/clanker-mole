@@ -5,7 +5,7 @@ HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE);ROOT=os.
 import numpy as np
 import city,den,folk,props
 from kit import Scene
-U=16.0   # units of the scene a meter
+U=32.0   # units of the scene a meter
 CELL=9.0
 KEYS='abcdefghijklmnopqrstuvwxyzABCDEF'
 # ---- colors: 32 keys, and a nudge of hue and lightness from the nearest does the rest
@@ -34,20 +34,28 @@ def palette(cols,weight):
             rest=np.min(cost[:,[p for j,p in enumerate(pick) if j!=i]],1);pick[i]=int(np.argmin(np.minimum(rest[:,None],cost).sum(0)))
     return np.unique(rep[pick].astype(int),axis=0)
 # ---- the pieces
+def cut(ts,most=12.):
+    """No triangle longer than a solid can be: a long one in halves."""
+    todo=[tuple(map(float,t)) for t in ts];out=[]
+    while todo:
+        t=todo.pop();P=[np.array(t[i:i+3]) for i in (0,3,6)];L=[np.linalg.norm(P[(i+1)%3]-P[i]) for i in range(3)];k=int(np.argmax(L))
+        if L[k]<=most: out.append(t);continue
+        a,b,c=P[k],P[(k+1)%3],P[(k+2)%3];m=(a+b)/2;todo+=[(*a,*m,*c,*t[9:]),(*m,*b,*c,*t[9:])]
+    return out[::-1]
 class Out:
     def __init__(s): s.groups=[];s.surf={}
     def surface(s,t):
         kind,a,b,c,up,down=t;u=lambda v:max(1,round(v*U));st=lambda v:0 if abs(v)<.45 else int(np.sign(v))
         if kind==1: line=f'noise {u(a)}  steps {st(down)} 0 0 {st(up)}' if st(up) or st(down) else None
         elif kind==4: line=f'streaks {u(a)} {u(b)} 0  steps {st(down)} 0 0'
-        else: line=f"{'grid' if kind==2 else 'planks'} {max(2,round(a*U,2)):g} {min(256,round(b*U,2)):g} {round(c*U,2):g}  steps 0 {st(down)}"
+        else: line=f"{'grid' if kind==2 else 'planks'} {max(2,round(a*U))} {min(256,round(b*U))} {max(1,round(c*U))}  steps 0 {st(down)}"
         if line is None: return ''
         return s.surf.setdefault(line,f'wall_{len(s.surf)}')
     def add(s,file,name,sc,cells=False):
         """A scene cut into solids: by its surface and its cover, and a big one by where it stands."""
-        T=np.array(sc.t,float);names=['']+[s.surface(t) for t in sc.surf];by=collections.OrderedDict()
+        T=np.array(cut(sc.t) if cells else sc.t,float);names=['']+[s.surface(t) for t in sc.surf];by=collections.OrderedDict()
         for t in T:
-            c=(t[0]+t[3]+t[6])/3,(t[1]+t[4]+t[7])/3;cell=(int(c[0]//CELL),int(c[1]//CELL)) if cells else (0,0);under=cells and min(t[2],t[5],t[8])<-.02
+            c=(t[0]+t[3]+t[6])/3,(t[1]+t[4]+t[7])/3;cell=(int(c[0]//CELL),int(c[1]//CELL),int((t[2]+t[5]+t[8])/3//24)) if cells else (0,0,0);under=cells and min(t[2],t[5],t[8])<-.02
             by.setdefault((under,cell,names[int(t[13])] if t[15]==0 else '',round(t[15],2)),[]).append(t)
         s.groups.append((file,name,by,cells))
 def run():
@@ -74,7 +82,7 @@ def run():
     for file,name,by,cells in o.groups:
         f=files.setdefault(file,[f'# written by scripts/art/export.py: nobody edits it by hand. {U:g} units a meter, y to the south.']);pieces=[]
         for (under,cell,surf,cover),ts in by.items():
-            org=np.array([(cell[0]+.5)*CELL,(cell[1]+.5)*CELL,0]) if cells else np.zeros(3);at=(org[0]*U,-org[1]*U);corners={};tris=[]
+            org=np.array([(cell[0]+.5)*CELL,(cell[1]+.5)*CELL,cell[2]*24+12.]) if cells else np.zeros(3);at=(org[0]*U,-org[1]*U,org[2]*U);corners={};tris=[]
             def flush():
                 nonlocal corners,tris
                 if not tris: return
@@ -97,15 +105,38 @@ def run():
         print(n,os.path.getsize(os.path.join(ROOT,'assets',n+'.mesh'))//1024,'KB')
     with A('surfaces.txt') as f: f.write('# The patterns of walls and floors, written by scripts/art/export.py.\n');f.writelines(f'surface {n}  {l}\n' for l,n in o.surf.items())
     with open(os.path.join(ROOT,'src','art.rs'),'w',newline='\n') as f:
-        f.write('//! What goes together of the meshes, and where the lamps hang: written by\n//! `scripts/art/export.py`, and nobody edits it by hand.\n\nuse crate::draw::{Bulb, Piece};\n')
-        P=lambda p:f'    Piece {{ name: "{p[0]}", at: [{p[1][0]:.1f}, {p[1][1]:.1f}], surface: "{p[2]}", cover: {p[3]:.2f}, under: {str(bool(p[4])).lower()} }},\n'
+        f.write('//! What goes together of the meshes, and where the lamps hang: written by\n//! `scripts/art/export.py`, and nobody edits it by hand.\n\nuse crate::draw::{Bulb, Piece};\nuse crate::place::Ground;\n')
+        P=lambda p:f'    Piece {{ name: "{p[0]}", at: [{p[1][0]:.1f}, {p[1][1]:.1f}, {p[1][2]:.1f}], surface: "{p[2]}", cover: {p[3]:.2f}, under: {str(bool(p[4])).lower()} }},\n'
         for n,ps in table[:2]: f.write(f'\npub const {n.upper()}: &[Piece] = &[\n'+''.join(map(P,ps))+'];\n')
-        f.write('\n/// The pieces of a thing that moves or comes and goes, by its name.\npub const GROUPS: &[(&str, &[Piece])] = &[\n'+''.join(f'    ("{n}", &[\n'+''.join('    '+P(p) for p in ps)+'    ]),\n' for n,ps in table[2:])+'];\n')
+        f.write('\n/// The pieces of a thing that moves or comes and goes, by its name, in the order of their names.\npub const GROUPS: &[(&str, &[Piece])] = &[\n'+''.join(f'    ("{n}", &[\n'+''.join('    '+P(p) for p in ps)+'    ]),\n' for n,ps in sorted(table[2:]))+'];\n')
         for n,sc in (('STREET',street),('DEN',room)):
             f.write(f'\npub const {n}_LAMPS: &[Bulb] = &[\n')
             for l in sc.lamps: x,y,z,r,a,b,c,k,wx,wy,wz,i,e=l;f.write(f'    Bulb {{ at: [{x*U:.1f}, {-y*U:.1f}, {z*U:.1f}], reach: {r*U:.1f}, color: [{int(a)}, {int(b)}, {int(c)}], strength: {k:.2f}, way: [{wx:.3f}, {-wy:.3f}, {wz:.3f}], inner: {i:.2f}, outer: {e:.2f} }},\n')
             f.write('];\n')
+        f.write(grids('STREET',street,-20,-11,20,33,(0,0)).replace('/// STREET','/// Where one can stand in the street: see `Ground`.'));f.write(grids('DEN',room,-4.4,0,4.4,6.8,(0,2)).replace('/// DEN','/// And in his den.'))
     print('solids',sum(len(p) for _,p in table),'of the street',len(table[0][1]))
+def grids(name,sc,x0,n0,x1,n1,start,cell=.2):
+    """Where a man can stand and where the eye can be, a letter a cell of `cell` meters from the north west: `.` for both, `o` the eye alone, `x` the man alone, `#` neither."""
+    T=np.array([t[:9] for t in sc.t if t[15]<.25 or t[15]>.4],float).reshape(-1,3,3);w,h=round((x1-x0)/cell),round((n1-n0)/cell)
+    def solid(lo,hi,grow):
+        g=np.zeros((h,w),bool);t=T[(T[:,:,2].max(1)>lo)&(T[:,:,2].min(1)<hi)&(T[:,:,0].max(1)>x0-1)&(T[:,:,0].min(1)<x1+1)&(T[:,:,1].max(1)>n0-1)&(T[:,:,1].min(1)<n1+1)]
+        for a,b,c in t:
+            n=min(400,int(max(np.linalg.norm(b-a),np.linalg.norm(c-a),np.linalg.norm(c-b))/.09)+1);u,v=np.meshgrid(np.arange(n+1)/n,np.arange(n+1)/n);k=u+v<=1.0001;P=a+u[k][:,None]*(b-a)+v[k][:,None]*(c-a);P=P[(P[:,2]>lo)&(P[:,2]<hi)]
+            i=((P[:,0]-x0)/cell).astype(int);j=((n1-P[:,1])/cell).astype(int);k=(i>=0)&(i<w)&(j>=0)&(j<h)&(P[:,0]>=x0)&(P[:,1]<=n1);g[j[k],i[k]]=True
+        r=int(np.ceil(grow/cell));o=g.copy()
+        for dj in range(-r,r+1):
+            for di in range(-r,r+1):
+                if (di*di+dj*dj)*cell*cell<=grow*grow+1e-9: q=np.zeros_like(g);q[max(0,dj):h+min(0,dj),max(0,di):w+min(0,di)]=g[max(0,-dj):h+min(0,-dj),max(0,-di):w+min(0,-di)];o|=q
+        return o
+    def reached(g,x,n):
+        seen=np.zeros_like(g);todo=[(int((n1-n)/cell),int((x-x0)/cell))]
+        while todo:
+            j,i=todo.pop()
+            if 0<=j<h and 0<=i<w and not g[j,i] and not seen[j,i]: seen[j,i]=True;todo+=[(j+1,i),(j-1,i),(j,i+1),(j,i-1)]
+        return seen
+    man=reached(solid(.32,1.7,.3),*start);eye=reached(solid(1.25,2.1,.2),*start);print(name,'ground',man.sum()*cell*cell,'square meters')
+    rows=[''.join('.' if m and e else 'x' if m else 'o' if e else '#' for m,e in zip(a,b)) for a,b in zip(man,eye)]
+    return f'\n/// {name}\npub const {name}_GROUND: Ground = Ground {{\n    west: {x0:.1f},\n    north: {-n1:.1f},\n    cell: {cell},\n    rows: &[\n'+''.join(f'        "{r}",\n' for r in rows)+'    ],\n};\n'
 def read_lodger():
     """The Lodger's mesh and its own palette, each triangle with the color it had."""
     pal={}
@@ -121,6 +152,8 @@ def read_lodger():
         elif w[0]=='triangle':
             c=np.array([pal[w[4]]],float)
             if 'nudge' in w: i=w.index('nudge');h,s,L=hsl(c);c=rgb(h+int(w[i+1]),s,np.clip(L+int(w[i+2])/100,0,1))
-            out[-1][2].append((w[1],w[2],w[3],np.round(c[0]),'shine' in w))
+            # The game's lamps are stronger than those he was painted under.
+            n=out[-1][0];k=np.array([1,1,1]) if 'shine' in w else np.array([.86,.84,.84]) if any(q in n for q in ('head','hand','gauge')) else np.array([.6,.64,.68])
+            out[-1][2].append((w[1],w[2],w[3],np.round(c[0]*k),'shine' in w))
     return out
 if __name__=='__main__': run()

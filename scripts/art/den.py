@@ -50,7 +50,11 @@ def build():
             if yy==D: s.tri((0,yy,H),(A[0],yy,A[1]),(B[0],yy,B[1]),brick.k(.9))
     s.quad((-W,D,0),(W,D,0),(W,D,H),(-W,D,H),brick.k(.9))
     for x in (-1,1): # the broken wall round the tunnel's mouth
-        s.box(x*1.7,-.06,0,x*W,.2,H+.4,brick)
+        s.box(x*1.7,-.06,0,x*W,.2,H+2.4,brick)
+        # and what is left between it and the arch the claws made
+        N=8;arch=[(x*math.cos(math.pi/2*i/N)*1.66,math.sin(math.pi/2*i/N)*2.32) for i in range(N+1)];edge=[(x*1.72,min(2.4,1.3*i)) if i<3 else (x*1.72*(N-i)/(N-3),2.4) for i in range(N+1)]
+        for i in range(N): s.quad((*[arch[i][0]],.02,arch[i][1]),(edge[i][0],.02,edge[i][1]),(edge[i+1][0],.02,edge[i+1][1]),(arch[i+1][0],.02,arch[i+1][1]),brick.k(.8)) if x>0 else s.quad((arch[i+1][0],.02,arch[i+1][1]),(edge[i+1][0],.02,edge[i+1][1]),(edge[i][0],.02,edge[i][1]),(arch[i][0],.02,arch[i][1]),brick.k(.8))
+    s.box(-1.7,-.06,2.38,1.7,.2,H+2.4,brick)
     # wall of cameras
     def screen(x,z,w,kind,y=5.72):
         h=w*.8;s.box(x,y,z,x+w,y+.7,z+h,iron.k(1.5));s.box(x+.05,y-.05,z+.05,x+w-.05,y,z+h-.05,iron)
@@ -103,7 +107,7 @@ def build():
     for z0,z1,c in ((0,1.3,.05),(1.3,2.54,.11)):
         a0=.5+.22*(1-z0/2.54);a1=.5+.22*(1-z1/2.54);P=[(X+dx*a0,Y+dy*a0,z0+.02) for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1))]+[(X+dx*a1,Y+dy*a1,z1) for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1))]
         for i in range(4): j=(i+1)%4;s.quad(P[i],P[j],P[j+4],P[i+4],M(120,176,200,1,cover=c,flag=2))
-    for i in range(26): x,y,z=X+q.uniform(-.45,.45),Y+q.uniform(-.45,.2),q.uniform(.1,2.4);s.quad((x-.006,y,z),(x+.006,y,z),(x+.006,y,z+.25),(x-.006,y,z+.25),M(150,190,206,1))
+    for i in range(26): q.uniform(0,1);q.uniform(0,1);q.uniform(0,1)   # the drops fall in the game: src/den.rs
     s.lamp((X,Y-.1,2.3),3.2,(110,170,200),3.4,(0,0,-1),.5,.9)
     s.tube((-1.75,.55,0),(-1.95,.3,1.35),.03,wood);s.box(-1.96,.2,.0,-1.66,.5,.3,iron.k(1.6))
     # ---- filth. On the end wall (y=6.5) and the sides: damp, mould, streaks, soot over the stove
