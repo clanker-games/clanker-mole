@@ -8,7 +8,8 @@ use std::collections::VecDeque;
 use engine::prelude::*;
 use mole::brawl::His;
 use mole::man::{Doing, wrapped};
-use mole::night::{AT_LEVER, BED, CRATE, Card, GIN, STOOL, Scene, Spot};
+use mole::calls::AT_PHONES;
+use mole::night::{BED, CRATE, Card, GIN, STOOL, Scene, Spot};
 use mole::place::{BY_HATCH, LADDER, Place};
 use mole::rules::{Bar, Tone, Vice};
 use mole::{BLOCK, SHOVE, SWIPE, USE, World, den};
@@ -32,7 +33,7 @@ pub const KINDS: [Kind; 5] = [Kind::Gentle, Kind::Cruel, Kind::Careful, Kind::Di
 
 pub struct Player {
     pub kind: Kind,
-    /// Pulls the lever at the points.
+    /// Takes the Works' call, and not Edda's.
     pub pulls: bool,
     /// Reads each card and each result for this long, in seconds.
     pub reads: f32,
@@ -119,15 +120,19 @@ impl Player {
                     hold(&mut input, USE);
                 }
             }
-            Scene::Points => {
-                let there = world.man.at.distance(AT_LEVER) < 0.7;
-                if !there && self.pulls {
-                    self.goes(world, AT_LEVER, 0.4, &mut input);
-                } else if self.pulls && world.tram.is_some_and(|tram| tram.at > -9.0 && !tram.pulled) {
-                    hold(&mut input, USE);
+            Scene::Phones => match (0..2).find(|&line| world.rings(line)) {
+                Some(line) if world.at_phone() == Some(line) => {
+                    if taps {
+                        hold(&mut input, USE);
+                    }
                 }
-            }
-            Scene::Case | Scene::Crate | Scene::Claws | Scene::Sorry | Scene::Tired | Scene::Pick => self.presses(world, &mut input),
+                Some(line) => {
+                    self.goes(world, AT_PHONES[line], 0.5, &mut input);
+                }
+                None => {}
+            },
+            Scene::Rocks => hold(&mut input, USE),
+            Scene::Case | Scene::Calls | Scene::Crate | Scene::Claws | Scene::Sorry | Scene::Tired | Scene::Pick => self.presses(world, &mut input),
             Scene::Free => self.walks(world, taps, &mut input),
             Scene::Fight => self.fights(world, &mut input),
             _ if taps && world.since > self.reads.max(0.9) => hold(&mut input, USE),
@@ -199,6 +204,7 @@ impl Player {
                     all + sus * sus * 2 + o.hours * 12
                 };
                 let wants = match self.kind {
+                    _ if world.scene == Scene::Calls => usize::from(!self.pulls),
                     Kind::Cruel if world.scene == Scene::Sorry => *open.last().expect("one is open"),
                     Kind::Any if world.scene == Scene::Pick => open[self.rng.index(open.len())],
                     Kind::Any if world.scene == Scene::Crate => self.rng.index(4),

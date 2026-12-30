@@ -1,6 +1,7 @@
 //! Where he is put is where he can walk on from.
 
-use mole::night::{AT_LEVER, BED, CRATE, GIN, STOOL};
+use mole::calls::AT_PHONES;
+use mole::night::{BED, CRATE, GIN, STOOL};
 use mole::place::{BY_DRAIN, BY_HATCH, LADDER, Place};
 use mole::{den, words};
 
@@ -10,7 +11,8 @@ fn he_can_walk_on_from_wherever_he_is_put() {
     let mut spots = vec![
         ("by the hatch", Place::Street, BY_HATCH, 0.05),
         ("by the drain", Place::Street, BY_DRAIN, 0.05),
-        ("at the lever", Place::Street, AT_LEVER, 0.05),
+        ("at the Works' phone", Place::Den, AT_PHONES[0], 0.05),
+        ("at Edda's wire", Place::Den, AT_PHONES[1], 0.05),
         ("at the gin", Place::Street, GIN, 1.2),
         ("at the ladder", Place::Den, LADDER, 0.05),
         ("at the bed", Place::Den, BED, 0.9),

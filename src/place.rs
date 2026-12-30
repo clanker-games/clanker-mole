@@ -74,7 +74,7 @@ impl Place {
     pub fn open(self, at: Vec2, dug: f32) -> bool {
         match self {
             // The Works' fence ends the street, and nobody walks off round the corners.
-            Place::Street => (at.x.abs() < 14.0 && at.y > -31.0 && at.y < 10.0) && matches!(self.ground().at(at), b'.' | b'x'),
+            Place::Street => (at.x.abs() < 14.0 && at.y > -31.0 && at.y < 8.0) && matches!(self.ground().at(at), b'.' | b'x'),
             Place::Den if at.y > -0.45 => at.x.abs() < BORE && at.y < dug - 0.45,
             Place::Den => matches!(self.ground().at(at), b'.' | b'x'),
         }

@@ -80,8 +80,8 @@ fn every_screen_is_drawn_on_the_gpu_and_can_be_read() {
                     }
                     let lines = read(&list, "hud");
                     // Only what the picture alone tells has no words on it.
-                    let silent = matches!(world.scene, Scene::Points | Scene::Falls { .. } | Scene::Sleeps | Scene::Card(_)) || world.since < 0.5;
-                    assert!(silent || lines.len() > 1, "{}: {lines:?}", screen(&world));
+                    let silent = matches!(world.scene, Scene::Falls { .. } | Scene::Sleeps | Scene::Card(_)) || world.since < 0.5;
+                    assert!(silent || !lines.is_empty(), "{}: {lines:?}", screen(&world));
                     if let Some(fault) = faults(&lines) {
                         faulty.insert(format!("{}: {fault}", screen(&world)));
                     }

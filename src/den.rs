@@ -22,6 +22,13 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
     // He sits back in either: the middle of the seat is where he sits.
     stand(d, "chair", CHAIR.at_height(0.0), 0.0);
     stand(d, "stool", STOOL.at_height(0.0), 0.0);
+    crate::calls::phones(d, world);
+    if world.scene == Scene::Caught {
+        for one in &world.folk {
+            crate::draw::someone(d, one, 0.0);
+        }
+        d.lamp(vec3(0.9, -2.9, 2.0) * M, 3.0 * M, Color::rgb(240, 176, 100)).strength(1.8);
+    }
     // A crate by the desk: cigarettes, a bottle, a mug, and a jar that moves.
     let on = |x: f32, y: f32, up: f32| (CRATE + vec2(x, y)).at_height(up) * M;
     let wood = Color::rgb(74, 58, 40);

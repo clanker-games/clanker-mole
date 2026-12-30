@@ -29,9 +29,10 @@ pub enum Doing {
     /// Struck from his left, -1, ahead, 0, or his right, 1.
     Hurt { from: f32 },
     /// A hand on a lever, or a switch, before him.
-    Pulls,
     /// Something goes to his mouth.
     Takes,
+    /// A receiver at his ear.
+    Listens,
     /// On the ground, limp.
     Down,
 }
@@ -197,8 +198,8 @@ impl Man {
             Doing::Shoves => man.shoves(self.time),
             Doing::Blocks { struck } => man.blocks(struck),
             Doing::Hurt { from } => man.hurts(from, self.time),
-            Doing::Pulls => pulls(&man, self.time),
             Doing::Takes => takes(&man, self.time),
+            Doing::Listens => takes(&man, self.time.min(1.9)),
             Doing::Down => man.goes(&self.person, self.limps),
         };
         let place = self.place;
@@ -271,7 +272,6 @@ pub fn wrapped(angle: f32) -> f32 {
 
 /// The numbers of the moves that are this game's own: the mole men's go up to 8.
 const CLIMBS: u32 = 20;
-const PULLS: u32 = 21;
 const TAKES: u32 = 22;
 
 /// On a ladder, `up` meters over its foot: hand after hand on rungs 34 cm apart.
@@ -325,25 +325,3 @@ fn takes(man: &Body, time: f32) -> Hold {
     Hold::new(TAKES, pose).on_feet().over(10)
 }
 
-/// The right hand goes up to a lever before him and hauls it over.
-fn pulls(man: &Body, time: f32) -> Hold {
-    let (b, cm) = (&man.build, man.cm);
-    let share = |from: f32, to: f32| {
-        let x = ((time - from) / (to - from)).clamp(0.0, 1.0);
-        x * x * (3.0 - 2.0 * x)
-    };
-    let (takes, hauls) = (share(0.0, 0.35), share(0.45, 0.9));
-    let mut pose = Pose::trunk(b, vec3(-2.0 * cm - 8.0 * cm * hauls, 0.0, b.stands() - 3.0 * cm * hauls), 0.08 - 0.16 * hauls, 0.0);
-    pose.twist(0.0, 0.25 * takes - 0.5 * hauls);
-    pose.look(0.15, 0.0);
-    for side in 0..2 {
-        let sign = if side == 0 { -1.0 } else { 1.0 };
-        pose.step(b, side, vec3(-sign * 10.0 * cm, sign * 11.0 * cm, 0.0), 0.0, 0.15);
-        pose.knees[side] = vec3(1.0, sign * 0.15, 0.0);
-        pose.arm(b, side, 0.1, 0.12, 0.4, 0.1);
-    }
-    let rest = pose.hands[1];
-    let grip = vec3(46.0 - 34.0 * hauls, 6.0, 112.0 - 8.0 * hauls) * cm;
-    pose.reach(1, rest + (grip - rest) * takes, vec3(-0.4, 0.8, -0.6));
-    Hold::new(PULLS, pose).on_feet().over(10)
-}

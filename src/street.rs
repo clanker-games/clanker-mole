@@ -8,7 +8,7 @@ use crate::{World, words};
 use crate::draw::{Mood, put, someone, stand};
 use crate::folk::{Someone, Way, Who};
 use crate::man::{toward, wrapped};
-use crate::night::{LEVER, Passes, Scene};
+use crate::night::{Passes, Scene};
 use crate::place::{DRAIN, M, Place, north};
 
 /// The two cameras: where each hangs on its wall, and the way out from that wall.
@@ -19,7 +19,6 @@ pub const SCAFFOLD: f32 = 1.32;
 const SOUTH: f32 = std::f32::consts::FRAC_PI_2;
 /// How far a camera's lamp goes, in meters.
 const REACH: f32 = 13.0;
-const HUT: Vec2 = north(17.5, 21.0);
 
 pub fn stands(who: Who, at: Vec2, faces: f32, way: Way) -> Someone {
     Someone::new(who, at, faces, way)
@@ -41,21 +40,6 @@ pub fn regulars() -> Vec<Someone> {
 /// The two who wait at his hatch when one more slip is the last.
 fn door() -> [Someone; 2] {
     [stands(Who::Guard, north(-3.7, 0.3), -0.5, Way::Waits), stands(Who::Thug, north(-3.5, 3.4), 0.4, Way::Waits)]
-}
-
-/// The night of the tram: the foreman at the lever, Edda in the hut, three on the other line.
-pub fn points() -> Vec<Someone> {
-    vec![
-        stands(Who::Foreman, north(-3.75, 17.2), 2.6, Way::Waits),
-        stands(Who::Edda, HUT + vec2(-0.1, 0.2), 2.8, Way::Sits),
-        stands(Who::Docker, north(-0.5, 29.6), 0.5, Way::Talks),
-        stands(Who::Smoker, north(0.7, 30.3), 2.6, Way::Smokes),
-        stands(Who::Docker, north(0.2, 31.2), 1.6, Way::Plain),
-    ]
-}
-
-pub fn yard() -> Vec<Someone> {
-    vec![stands(Who::Foreman, north(-25.3, 19.75), -1.9, Way::Works)]
 }
 
 /// Where the lens of a camera is.
@@ -103,11 +87,21 @@ impl World {
                 let slumped = matches!(one.way, Way::Slumps | Way::Bound | Way::Sits);
                 let looks = self.man.place == Place::Street && !tube && !slumped && (own && far < 5.0 || wonder >= 1 && far < 9.0);
                 // While nobody wonders, they nod to him as he goes by.
-                let greets = wonder == 0 && !own && !slumped && far < 3.2 && self.man.place == Place::Street;
+                // Those he dug out go on longer.
+                let owes = one.who == Who::Docker && one.way == Way::Waits;
+                let greets = (wonder == 0 || owes && wonder == 1) && !own && !slumped && far < 3.2 && self.man.place == Place::Street;
                 let nods = if greets { (trig::sin((self.tick % 100) as f32 / 100.0 * std::f32::consts::TAU)).max(0.0) } else { 0.0 };
+                // Into the camera, on the night of the two calls.
+                let nods = if one.who == Who::Edda && matches!(self.scene, Scene::Missed { page: 1 }) && self.since > 1.2 {
+                    -1.6
+                } else if one.who == Who::Foreman && matches!(self.scene, Scene::Tape { page: 0 }) && (2.6..3.3).contains(&self.since) {
+                    0.9
+                } else {
+                    nods
+                };
                 one.nods += (nods - one.nods) * 0.12;
                 // And when they do, all talk stops as he comes near.
-                one.hushed = wonder >= 1 && !own && far < 9.0;
+                one.hushed = wonder >= 1 && !greets && !own && far < 9.0;
                 one.steps(Place::Street, (looks || greets).then_some(eyes), self.tick);
             }
         }
@@ -174,29 +168,7 @@ pub fn draw(d: &mut DrawList, world: &World, mood: Mood) {
         stand(d, "hatch_open", DRAIN.at_height(0.15), std::f32::consts::PI);
         d.lamp((DRAIN + vec2(-0.2, 0.0)).at_height(1.0) * M, 3.4 * M, Color::rgb(240, 150, 72)).strength(2.6);
     }
-    if matches!(world.scene, Scene::Points | Scene::Tape) {
-        if world.scene == Scene::Tape {
-            d.lamp(vec3(-24.0, -18.6, 3.6) * M, 8.0 * M, Color::rgb(236, 220, 180)).strength(4.0);
-        }
-        stand(d, "hut", HUT.at_height(0.0), 0.0);
-        d.lamp((HUT + vec2(-0.3, 0.0)).at_height(1.7) * M, 5.5 * M, Color::rgb(240, 176, 92)).strength(3.2);
-        stand(d, "pickers", north(0.0, 30.2).at_height(0.02), 0.0);
-        d.lamp(vec3(0.1, -29.1, 0.8) * M, 5.0 * M, Color::rgb(240, 180, 100)).strength(3.0);
-        stand(d, "lever", LEVER.at_height(0.15), 0.0);
-        // The arm goes over as it is pulled.
-        let pulled = world.tram.is_some_and(|tram| tram.pulled);
-        let over = if pulled { ((world.man.time - 0.45) / 0.45).clamp(0.0, 1.0) } else { 0.0 };
-        let over = if pulled && world.man.doing == crate::man::Doing::Walks { 1.0 } else { over };
-        put(d, "lever_arm", (LEVER.at_height(0.7)) * M, Turn3::about(vec3(1.0, 0.0, 0.0), 0.42 - 0.84 * over));
-        d.lamp((LEVER + vec2(0.3, 0.6)).at_height(2.0) * M, 3.6 * M, Color::rgb(240, 170, 90)).strength(2.2);
-        if let Some(tram) = world.tram {
-            let (at, faces) = tram.place();
-            stand(d, "tram", at.at_height(0.0), faces);
-            let ahead = Vec2::from_angle(faces);
-            let front = (at + ahead * 3.1).at_height(1.3);
-            d.lamp(front * M, 9.0 * M, Color::rgb(250, 214, 150)).strength(4.0).cone(ahead.at_height(-0.12), 0.25, 0.6);
-        }
-    }
+    crate::calls::draw(d, world);
     if world.scene == Scene::Passes(Passes::Among) {
         d.lamp(vec3(-5.2, -5.8, 1.9) * M, 4.0 * M, Color::rgb(240, 160, 84)).strength(2.0);
     }

@@ -19,6 +19,8 @@ pub struct Kept {
     pub opened: bool,
     /// Which lines the handler has said.
     pub heard: Vec<String>,
+    /// The call he took, the Works' 0 or Edda's 1: the street remembers it.
+    pub went: Option<u8>,
     pub ups: Vec<Upgrade>,
     /// The runs that are over.
     pub falls: u32,
@@ -30,7 +32,7 @@ pub struct Kept {
 #[serde(rename_all = "snake_case")]
 pub enum Card {
     Intro { page: u8 },
-    Tram,
+    Home,
     Morning,
     Dawn,
     Paper { dear: bool },
@@ -55,10 +57,21 @@ pub enum Passes {
 pub enum Scene {
     /// Words on black.
     Card(Card),
-    /// The points in the tram line, the lever, and a tram on its way.
-    Points,
-    /// The tape of the yard.
-    Tape,
+    /// Two phones ring in the den, and he walks to one.
+    Phones,
+    /// He is on a line: the Works' is 0 and Edda's 1.
+    Call { line: u8 },
+    /// Both have been heard: which one?
+    Calls,
+    /// At the gate: three under the rock.
+    Rocks,
+    /// At the hut, with the man with the lamp down.
+    Hut,
+    /// On the screens: what became of the other call, and how both began, two pictures each.
+    Missed { page: u8 },
+    Tape { page: u8 },
+    /// The foreman comes in behind him.
+    Caught,
     /// The foreman walks home.
     Claws,
     /// The gauge comes on, a bar at a time.
@@ -84,30 +97,6 @@ pub enum Scene {
     Falls { end: End },
     /// One of three things for the next man.
     Pick,
-}
-
-/// The tram on its way: how far along the line from the points, in meters.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Tram {
-    pub at: f32,
-    pub pulled: bool,
-}
-
-impl Tram {
-    /// Where it is, and the way it goes: straight on to the hut, or off to the north.
-    pub fn place(&self) -> (Vec2, f32) {
-        const R: f32 = 7.0;
-        let turn = std::f32::consts::FRAC_PI_2;
-        if !self.pulled || self.at <= 0.0 {
-            return (north(-7.0 + self.at, 21.0), 0.0);
-        }
-        let round = self.at / R;
-        if round < turn {
-            let (sin, cos) = trig::sin_cos(round);
-            return (north(-7.0 + R * sin, 28.0 - R * cos), -round);
-        }
-        (north(0.0, 28.0 + (round - turn) * R), -turn)
-    }
 }
 
 /// A line that somebody says, over the picture.
@@ -168,9 +157,6 @@ pub const STOOL: Vec2 = north(1.75, 3.35);
 /// The crate with what helps now and costs later.
 pub const CRATE: Vec2 = north(0.55, 4.35);
 pub const BED: Vec2 = north(-1.5, 2.3);
-/// The lever and where one stands at it.
-pub const LEVER: Vec2 = north(-4.9, 17.55);
-pub const AT_LEVER: Vec2 = north(-4.9, 16.95);
 /// The steps from one click of the gauge to the next.
 pub const CLICKS: u32 = 54;
 const CLAWS_AT: Vec2 = north(-0.6, 12.0);
@@ -228,6 +214,7 @@ impl World {
                 }
                 Some(board)
             }
+            Scene::Calls => Some(plain("Two calls", &words::BOTH, &[(words::GO[0], "2 hours"), (words::GO[1], "2 hours")])),
             Scene::Sorry => Some(plain(words::SORRY[0], &words::SORRY[1..], &words::SORRY_BUTTONS)),
             Scene::Tired => Some(plain("Exhausted", &words::TIRED, &words::TIRED_BUTTONS)),
             Scene::Pick => Some(Board {
@@ -279,7 +266,7 @@ impl World {
 
     /// Steps the buttons: up and down go through them, and one is pressed by holding `use`,
     /// so there is time to let go. Gives the one that is pressed.
-    fn board_steps(&mut self, input: &Input, pressed: &Input, events: &mut Vec<Event>) -> Option<usize> {
+    pub fn board_steps(&mut self, input: &Input, pressed: &Input, events: &mut Vec<Event>) -> Option<usize> {
         let buttons = self.board()?.buttons;
         let last = buttons.len() - 1;
         let was = self.pick;
@@ -388,8 +375,6 @@ impl World {
     pub fn goal(&self) -> Option<(Vec2, &'static str)> {
         let home = |at: Vec2| if self.man.place == Place::Den { at } else { HATCH };
         match self.scene {
-            Scene::Points if self.man.at.distance(AT_LEVER) < 1.1 => Some((LEVER, "Pull it, or let it go by.")),
-            Scene::Points => Some((LEVER, "Walk to the lever.")),
             Scene::Free => match self.case() {
                 Some(case) if case.place == self.man.place => Some((case.spot, case.job)),
                 Some(case) => Some((if case.place == Place::Den { HATCH } else { LADDER }, case.job)),
@@ -437,7 +422,7 @@ impl World {
         self.man.begins(Doing::Walks);
         self.man.sat = 0.0;
         self.brawl = None;
-        self.folk = street::regulars();
+        self.folk = self.about();
         self.case_on = false;
         self.sayings.clear();
         let r = &self.tuning.rules;
@@ -484,7 +469,7 @@ impl World {
 
     /// Puts those of tonight's case where they wait.
     pub fn stages_case(&mut self) {
-        self.folk = street::regulars();
+        self.folk = self.about();
         if let Some(case) = self.case() {
             for &(who, at, faces, way) in case.cast {
                 let one = street::stands(who, at, faces, way);
@@ -539,18 +524,7 @@ impl World {
         self.dark += (to - self.dark).clamp(-2.4 * DT, 2.4 * DT);
         match self.scene {
             Scene::Card(card) => self.card_steps(card, on, events),
-            Scene::Points => self.points_step(input, events),
-            Scene::Tape => {
-                // He lets the brake off, and it rolls out of the picture.
-                if let Some(tram) = &mut self.tram
-                    && self.since > 5.4
-                {
-                    tram.at += (self.since - 5.4).min(4.0) * 0.55 * DT;
-                }
-                if self.since > 11.0 || (on && self.since > 4.0) {
-                    self.begins_claws();
-                }
-            }
+            Scene::Phones | Scene::Call { .. } | Scene::Calls | Scene::Rocks | Scene::Hut | Scene::Missed { .. } | Scene::Tape { .. } | Scene::Caught => self.calls_steps(input, &pressed, events),
             Scene::Claws => {
                 if self.board_steps(input, &pressed, events).is_some() {
                     events.push(Event::Claws);
@@ -651,7 +625,6 @@ impl World {
         match self.scene {
             Scene::Card(_) => 1.0,
             Scene::Sleeps | Scene::Falls { .. } => 1.0,
-            Scene::Points if self.tram.is_some_and(|tram| tram.at > if tram.pulled { 11.2 } else { 18.6 }) => 1.0,
             _ => 0.0,
         }
     }
@@ -688,15 +661,14 @@ impl World {
         }
         match card {
             Card::Intro { page: 0 } => self.cards(Card::Intro { page: 1 }),
-            Card::Intro { .. } => self.begins_points(),
-            Card::Tram => self.begins_tape(),
+            Card::Intro { .. } => self.begins_phones(),
+            Card::Home => self.sees_missed(0),
             Card::Morning => {
                 self.kept.opened = false;
                 self.run = Run::new(&self.tuning.rules, &[]);
                 self.shown = [0.0; 4];
-                self.folk = street::regulars();
+                self.folk = self.about();
                 self.man.put(Place::Den, north(-0.4, 3.0), NORTH);
-                self.tram = None;
                 events.push(Event::Radio);
                 self.enters(Scene::Gauge { bar: 0 });
             }
@@ -727,8 +699,11 @@ impl World {
         let own = |lines: &[&str]| lines.iter().map(|line| line.to_string()).collect::<Vec<_>>();
         match card {
             Card::Intro { page } => own(words::INTRO[usize::from(page.min(1))]),
-            Card::Tram => own(if self.tram.is_some_and(|tram| tram.pulled) { words::PULLED } else { words::LEFT }),
-            Card::Morning => own(words::MORNING),
+            Card::Home => own(words::HOME[self.went()]),
+            Card::Morning => {
+                let [saw, thanks, gauge] = words::MORNING;
+                vec![saw.into(), format!("{thanks} {}", words::THANKS[self.went()]), gauge.into()]
+            }
             Card::Dawn => {
                 let mut lines: Vec<String> = (self.came.iter())
                     .map(|came| {
@@ -772,88 +747,7 @@ impl World {
         }
     }
 
-    // ---- the push
-
-    fn begins_points(&mut self) {
-        self.man.put(Place::Street, north(-4.7, 12.4), NORTH);
-        self.tram = None;
-        self.folk = street::points();
-        self.sayings.clear();
-        for line in words::FOREMAN {
-            self.says("Foreman", line);
-        }
-        self.enters(Scene::Points);
-    }
-
-    fn points_step(&mut self, input: &Input, events: &mut Vec<Event>) {
-        // First he looks where the foreman points.
-        if self.sees_hut() {
-            return;
-        }
-        let near = self.man.at.distance(AT_LEVER) < 1.1;
-        match &mut self.tram {
-            None => {
-                // It waits for one who looks round, though not for ever.
-                if near || self.since > 20.0 {
-                    self.tram = Some(Tram { at: -27.0, pulled: false });
-                    events.push(Event::Tram);
-                }
-            }
-            Some(tram) => {
-                let fast = if tram.at < 0.0 { 2.7 } else { 2.7 + tram.at * 0.35 };
-                tram.at += fast * DT;
-                let (at, pulled) = (tram.at, tram.pulled);
-                if at < -0.6 && !pulled && near && (input.held(USE) || input.a) {
-                    if self.held == 0.0 {
-                        events.push(Event::Leans);
-                    }
-                    self.held += DT;
-                    if self.held >= self.tuning.hold {
-                        self.tram = Some(Tram { at, pulled: true });
-                        self.man.begins(Doing::Pulls);
-                        self.man.faces = NORTH;
-                        events.push(Event::Lever);
-                    }
-                } else if !pulled {
-                    self.held = (self.held - 3.0 * DT).max(0.0);
-                }
-                let ends = if pulled { 12.6 } else { 20.4 };
-                if at >= ends && at - fast * DT < ends {
-                    events.push(Event::Crash);
-                }
-                if at > ends + 7.0 {
-                    self.sayings.clear();
-                    self.man.begins(Doing::Walks);
-                    self.cards(Card::Tram);
-                }
-            }
-        }
-        if self.man.doing == Doing::Pulls {
-            self.man.at += (AT_LEVER - self.man.at) * 0.2;
-            self.man.turns(NORTH);
-            if self.man.time > 1.5 {
-                self.man.begins(Doing::Walks);
-            }
-        } else if self.tram.is_none_or(|tram| tram.at < 0.0) {
-            self.man.turns_view(input, &self.tuning);
-            self.man.walks(input, &self.tuning, 0.0);
-            self.goes_round(0.0);
-        } else {
-            self.man.heads(Vec2::ZERO, 0.0);
-        }
-    }
-
-    /// Whether the picture is still of the hut that the foreman speaks of.
-    pub fn sees_hut(&self) -> bool {
-        self.scene == Scene::Points && self.since < 3.6
-    }
-
-    fn begins_tape(&mut self) {
-        self.folk = street::yard();
-        self.tram = Some(Tram { at: -21.0, pulled: false });
-        self.man.put(Place::Street, north(10.0, 0.0), 0.0);
-        self.enters(Scene::Tape);
-    }
+    // ---- the push, whose first half is in `calls.rs`
 
     /// The foreman walks home, and he is behind him.
     pub fn begins_claws(&mut self) {
@@ -1063,7 +957,7 @@ impl World {
             if case.place == self.man.place {
                 self.man.put(case.place, if case.place == Place::Den { case.spot } else { self.man.at }, self.man.faces);
             }
-            self.folk = street::regulars();
+            self.folk = self.about();
             return self.enters(Scene::Free);
         }
         // Someone waits for him in the road.
@@ -1072,7 +966,7 @@ impl World {
         self.man.put(Place::Street, at, 0.0);
         self.man.begins(Doing::Guards);
         self.brawl = Some(Brawl::new(at, 0.0, self.run.exhausted, self.run.wrath > 0));
-        self.folk = street::regulars().into_iter().filter(|one| one.at.distance(at) > 3.4).collect();
+        self.folk = self.about().into_iter().filter(|one| one.at.distance(at) > 3.4).collect();
         events.push(Event::Drums);
         self.enters(Scene::Fight);
     }
@@ -1125,12 +1019,15 @@ impl World {
             } else if won && man.doing != Doing::Guards && man.time > ends {
                 man.begins(Doing::Guards);
             }
+            if since > 2.6 && !self.kept.opened {
+                return self.edda_is_safe(won);
+            }
             if since > 2.6 {
                 self.run.fought(&self.tuning.rules, won);
                 self.brawl = None;
                 let (at, faces) = (self.man.at, self.man.faces);
                 self.man.stands_up(at, faces);
-                self.folk = street::regulars();
+                self.folk = self.about();
                 self.says("", if won { "He won't be getting up for a while." } else { "He takes your last coin, and leaves you in the rain." });
                 match self.run.end {
                     Some(end) => self.ends(end),
@@ -1182,7 +1079,7 @@ impl World {
                 self.man.at += (case.him.0 - self.man.at) * 0.12;
                 self.man.turns(case.him.1);
             }
-        } else if !matches!(self.scene, Scene::Free | Scene::Points | Scene::Fight | Scene::Passes(_)) {
+        } else if !matches!(self.scene, Scene::Free | Scene::Phones | Scene::Fight | Scene::Passes(_)) {
             self.man.vel = Vec2::ZERO;
         }
         let hurt = if self.gauged() { (self.run.wounds as f32 / self.tuning.rules.full as f32 - 0.35).max(0.0) / 0.65 } else { 0.0 };

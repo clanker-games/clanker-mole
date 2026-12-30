@@ -130,28 +130,6 @@ hold = 1.3
 decay = 0.02
 level = 0.12
 
-# Iron wheels on iron.
-[wheels]
-loop = 2.0
-blend = 0.25
-energy = -16
-[[wheels.layer]]
-kind = "noise"
-filter = "low"
-hz = 190
-attack = 0.01
-hold = 2.3
-decay = 0.02
-[[wheels.layer]]
-kind = "noise"
-filter = "band"
-hz = 1500
-q = 6
-attack = 0.01
-hold = 2.3
-decay = 0.02
-level = 0.3
-
 # ---- him
 
 [step]
@@ -391,23 +369,37 @@ at = 0.22
 pitch = 0.5
 level = 0.8
 
-[tram_bell]
-preset = "hand_bell"
-pitch = 0.7
+# The Works' phone: two steel bells and a hammer between them.
+[phone]
 energy = -24
-
-[lever]
-energy = -24
-[[lever.layer]]
-preset = "knock"
-pitch = 0.5
-at = 0.42
-[[lever.layer]]
+[[phone.layer]]
 kind = "modes"
-hz = 310
-modes = [[1.0, 0.6, 0.3], [2.76, 0.5, 0.2], [5.4, 0.3, 0.1]]
-at = 0.44
-level = 0.3
+hz = 1240
+modes = [[1.0, 0.5, 0.16], [1.49, 0.4, 0.12], [2.76, 0.25, 0.06]]
+notes = [[0.0, 1240], [0.06, 1390], [0.12, 1240], [0.18, 1390], [0.24, 1240], [0.3, 1390], [0.36, 1240], [0.42, 1390], [0.48, 1240], [0.54, 1390], [0.6, 1240], [0.66, 1390], [0.72, 1240], [0.78, 1390], [0.84, 1240], [0.9, 1390]]
+
+# Edda's: a tin bell on a string, by hand.
+[wire]
+energy = -28
+[[wire.layer]]
+kind = "modes"
+hz = 2050
+modes = [[1.0, 0.5, 0.07], [1.83, 0.4, 0.05], [2.9, 0.2, 0.03]]
+notes = [[0.0, 2050], [0.14, 2050, 0.7], [0.3, 2050], [0.44, 2050, 0.7], [0.62, 2050], [0.76, 2050, 0.6]]
+
+[lifts]
+energy = -32
+[[lifts.layer]]
+preset = "knock"
+pitch = 1.7
+[[lifts.layer]]
+kind = "noise"
+filter = "band"
+hz = 2200
+at = 0.12
+hold = 0.25
+decay = 0.08
+level = 0.25
 
 [crash]
 energy = -26

@@ -123,6 +123,25 @@ fn main() {
         }
         return;
     }
+    // `went:1` looks at what each of the two calls leaves in the street.
+    if told("went:").is_some() {
+        for went in 0..2 {
+            world.kept.went = Some(went);
+            world.kept.opened = true;
+            world.run.night = 1;
+            world.case_on = false;
+            world.folk = world.about();
+            for (k, (x, north, yaw)) in [(1.2, 15.0, 2.5), (0.6, 28.2, -1.75), (-0.2, -5.0, 1.45), (1.5, 5.0, 2.2)].into_iter().enumerate() {
+                world.man.put(mole::place::Place::Street, vec2(x, -north), yaw);
+                world.enters(mole::night::Scene::Free);
+                for _ in 0..150 {
+                    world.step(&Input::NONE, &mut Vec::new());
+                }
+                picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{went}{k}.png", args[2]));
+            }
+        }
+        return;
+    }
     let mut was = (world.scene, world.man.place);
     let mut events = Vec::new();
     for tick in 0..(to * 60.0) as u32 {

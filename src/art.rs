@@ -1621,15 +1621,6 @@ pub const GROUPS: &[(&str, &[Piece])] = &[
     ("hut", &[
         Piece { name: "hut_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
     ]),
-    ("lever", &[
-        Piece { name: "lever_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-    ]),
-    ("lever_arm", &[
-        Piece { name: "lever_arm_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-    ]),
-    ("pickers", &[
-        Piece { name: "pickers_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-    ]),
     ("prisoner_chest", &[
         Piece { name: "prisoner_chest_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
     ]),
@@ -1665,6 +1656,18 @@ pub const GROUPS: &[(&str, &[Piece])] = &[
     ]),
     ("prisoner_upper", &[
         Piece { name: "prisoner_upper_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+    ]),
+    ("propped", &[
+        Piece { name: "propped_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+        Piece { name: "propped_1", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+        Piece { name: "propped_2", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+        Piece { name: "propped_3", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+    ]),
+    ("rockfall", &[
+        Piece { name: "rockfall_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+        Piece { name: "rockfall_1", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+        Piece { name: "rockfall_2", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
+        Piece { name: "rockfall_3", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
     ]),
     ("scaffold", &[
         Piece { name: "scaffold_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
@@ -1746,13 +1749,6 @@ pub const GROUPS: &[(&str, &[Piece])] = &[
     ]),
     ("thug_upper", &[
         Piece { name: "thug_upper_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-    ]),
-    ("tram", &[
-        Piece { name: "tram_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-        Piece { name: "tram_1", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-        Piece { name: "tram_2", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-        Piece { name: "tram_3", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
-        Piece { name: "tram_4", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },
     ]),
     ("woman_chest", &[
         Piece { name: "woman_chest_0", at: [0.0, -0.0, 0.0], surface: "", cover: 0.00, under: false },

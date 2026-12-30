@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod art;
 pub mod brawl;
+pub mod calls;
 pub mod den;
 pub mod draw;
 pub mod folk;
@@ -25,7 +26,7 @@ use brawl::Brawl;
 use draw::Mood;
 use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man};
-use night::{Came, Kept, Passes, Saying, Scene, Tram};
+use night::{Came, Kept, Passes, Saying, Scene};
 use place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, M, Place, RUNGS, north};
 use rules::{Bar, Case, Choice, Rules, Run, Upgrade, Vice};
 
@@ -110,8 +111,9 @@ pub enum Event {
     Types,
     Speaks,
     Radio,
-    Tram,
-    Lever,
+    /// A phone, the Works' or Edda's, and one is lifted.
+    Rings { edda: bool },
+    Lifts,
     Crash,
     Claws,
     Dies,
@@ -166,7 +168,9 @@ pub struct World {
     pub was_turned: Vec<Bar>,
     pub offers: Vec<Upgrade>,
     pub sayings: Vec<Saying>,
-    pub tram: Option<Tram>,
+    /// Which of the two calls he has heard, and how many are dug out at the gate.
+    pub heard: [bool; 2],
+    pub hauled: f32,
     pub brawl: Option<Brawl>,
     pub man: Man,
     /// The ladder he is on is the far one.
@@ -191,7 +195,7 @@ impl World {
 
     /// Whether the picture is a camera's.
     pub fn on_tube(&self) -> bool {
-        self.scene == Scene::Tape || self.scene == Scene::Watch && self.since > 1.9
+        matches!(self.scene, Scene::Missed { .. } | Scene::Tape { .. }) || self.scene == Scene::Watch && self.since > 1.9
     }
 
     /// How the bars change what he sees.
@@ -236,14 +240,11 @@ impl World {
             });
         }
         let at = |x: f32, north: f32, up: f32| vec3(x, -north, up);
+        if let Some(shot) = self.calls_shot() {
+            return look(shot);
+        }
         match self.scene {
-            Scene::Points if self.sees_hut() => look((at(12.4, 18.9, 1.7), at(17.4, 21.0, 1.35))),
-            Scene::Points => match self.tram {
-                Some(tram) if tram.at >= 0.0 && !tram.pulled => look((at(11.4, 18.7, 1.75), at(16.0, 21.1, 1.25))),
-                Some(tram) if tram.at >= 0.0 => look((at(3.3, 33.0, 1.7), at(-0.9, 26.6, 1.0))),
-                _ => self.man.camera(&self.tuning),
-            },
-            Scene::Tape => look((at(-21.6, 18.9, 3.3), at(-26.6, 20.7, 0.95))),
+            Scene::Calls => aside((vec3(1.2, -1.5, 1.95), vec3(-0.9, -4.6, 1.15))),
             Scene::Claws => aside((at(-0.2, 8.6, 1.8), at(-1.2, 12.0, 1.2))),
             Scene::Gauge { .. } => look((at(-1.75, 1.95, 1.8), at(-0.15, 3.15, 1.5))),
             Scene::Case => self.case().map_or_else(|| self.man.camera(&self.tuning), |case| aside(case.shot)),
@@ -256,7 +257,9 @@ impl World {
             Scene::Fight => match &self.brawl {
                 Some(brawl) => {
                     let middle = (self.man.at + brawl.at) * 0.5;
-                    look((vec3(middle.x + 0.35, middle.y + 3.1, 1.6), vec3(middle.x, middle.y, 1.0)))
+                    // At Edda's door it is seen from the other side, with the hut behind them.
+                    let side = if self.kept.opened { 3.1 } else { -3.3 };
+                    look((vec3(middle.x + 0.35, middle.y + side, 1.6), vec3(middle.x, middle.y, 1.0)))
                 }
                 None => self.man.camera(&self.tuning),
             },
@@ -384,7 +387,8 @@ impl Game for World {
             was_turned: Vec::new(),
             offers: Vec::new(),
             sayings: Vec::new(),
-            tram: None,
+            heard: [false; 2],
+            hauled: 0.0,
             brawl: None,
             man: Man::new(Place::Den, north(-0.4, 3.0), north(0.0, 1.0).angle()),
             far: false,
@@ -409,7 +413,7 @@ impl Game for World {
             self.scene_steps(input, events);
         }
         self.man_steps(events);
-        if self.man.place == Place::Street || self.on_tube() {
+        if self.man.place == Place::Street || self.on_tube() || self.scene == Scene::Caught {
             self.street_steps();
         }
         if std::mem::take(&mut self.new_save) {
@@ -438,8 +442,9 @@ impl Game for World {
             Event::Types => "key",
             Event::Speaks => "voice",
             Event::Radio => "radio",
-            Event::Tram => "tram_bell",
-            Event::Lever => "lever",
+            Event::Rings { edda: false } => "phone",
+            Event::Rings { edda: true } => "wire",
+            Event::Lifts => "lifts",
             Event::Crash => "crash",
             Event::Claws => "claws",
             Event::Dies => "tube_dies",
@@ -482,10 +487,6 @@ impl Game for World {
         let anger = if card { 0.0 } else { ((mood.anger - 0.6) / 0.4).clamp(0.0, 1.0) };
         voices.play("blood").level(anger * 0.9).pitch(1.0 + 0.25 * anger);
         voices.play("static").level(if self.on_tube() { 0.7 } else { 0.0 });
-        let tram = self.tram.filter(|_| matches!(self.scene, Scene::Points | Scene::Tape));
-        let far = tram.map_or(99.0, |tram| (tram.place().0 - self.man.at).length());
-        let rolls = if self.scene == Scene::Points { (1.0 - far / 32.0).clamp(0.0, 1.0) } else { 0.0 };
-        voices.play("wheels").level(rolls);
     }
 
     fn saves(event: &Event) -> bool {

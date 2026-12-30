@@ -4,7 +4,7 @@ It answers one question: does the player hesitate before pressing the button? Tw
 
 ## What is in it
 
-- The push: the tram, the lever, the tape of the yard, the foreman, the gauge.
+- The push: two phones that ring at once, the gate or Edda, the other call on the screens, the tape, the foreman, the gauge.
 - Seven nights with a case each, in this order: the boy, the locked doors, the ward, the informer, the bakery, the tape, the gallows.
 - The four bars, 0 to 24, which he reads at home alone, by the screens: outside there is the picture, and a dry click behind his ear when one is at five sixths or more. What a choice costs is on its button, and what each does to the picture as it fills: faces go with anger, red comes with wounds, the edges close with fatigue, color goes with gloom.
 - Suspicion, 0 to 20, which has no bar and no number. The street shows it: people nod, then they stop talking as you come near, then the cameras turn after you, then two men wait at your hatch.

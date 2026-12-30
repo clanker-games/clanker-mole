@@ -411,23 +411,48 @@ pub fn upgrade(up: Upgrade) -> (&'static str, &'static str) {
 
 pub const INTRO: [&[&str]; 2] = [
     &["The Works runs this city from below.", "It makes mole men, to dig for it.", "You are one of them."],
-    &["You are also a spy.", "The Works knows it has one.", "Tonight it has decided that it's Edda, the old watchman, who shares supper with you."],
+    &["You are also a spy. Last night you copied a number off a screen.", "The Works knows it has a spy. It thinks it's Edda, the old watchman.", "Edda strung a wire to your den, so you wouldn't have to eat alone."],
 ];
 
-pub const FOREMAN: [&str; 3] = ["A coal tram has broken loose. It will hit that hut, with Edda in it.", "Pull the lever, and it hits those three on the other line instead.", "Me? I'm only watching."];
+/// What each line says, the Works' and Edda's.
+pub const CALLS: [(&str, [&str; 2]); 2] = [
+    ("The Works' line", ["The roof's down behind the gate. Three men under it, your kind.", "You're the nearest hands I've got, and I'm writing down who comes."]),
+    ("Edda's wire", ["There's men at my door with lamps. They say I copied down a number.", "I never did. Will you come?"]),
+];
+pub const LIFTS: [&str; 2] = ["{use} Lift the Works' line", "{use} Lift Edda's wire"];
+pub const RINGS: [&str; 3] = ["Both phones are ringing. Lift one.", "The other one is still ringing.", ""];
+pub const BOTH: [&str; 2] = ["Both keep ringing.", "You have time for one."];
+pub const GO: [&str; 2] = ["Go to the gate", "Go to Edda"];
 
-pub const PULLED: &[&str] = &["Three men are dead.", "They were strangers. Nobody has told you their names.", "Edda brings you soup, and doesn't know why you can't eat it."];
-pub const LEFT: &[&str] = &["Edda is dead.", "The hut is matchwood. There are still two bowls on the ground.", "The foreman writes something down."];
+/// At the gate, by how many are out.
+pub const UNDER: [&str; 4] = ["Three men are under the rock. Dig.", "One is out. Two to go.", "Two are out. One to go.", "All three are out, and alive."];
+pub const COUNTED: &str = "Good lad. That's you accounted for.";
+/// At the hut, once the man with the lamp is down.
+pub const STOOL: &str = "Edda finishes it with the stool.";
+pub const WORTH: [&str; 2] = ["They'll hang this on me now.", "Whoever he is, I hope he was worth it."];
 
-pub const TAPE: [&str; 2] = ["The yard, ten minutes before.", "The foreman lets the brake off himself. He wanted to see what you would do."];
+/// The way home, by which call he took.
+pub const HOME: [&[&str]; 2] = [
+    &["You walk home with rock dust in your fur.", "Edda's wire has stopped ringing.", "The screens are still on."],
+    &["You take Edda down through your den, and out of the city before it gets light.", "The Works' line has stopped ringing.", "The screens are still on."],
+];
+/// What the cameras saw of the other call: two pictures.
+pub const MISSED: [[&str; 2]; 2] = [
+    ["Edda waited by the wire, until two men took it away.", "At the door, Edda looks up into the camera."],
+    ["Three lamps shine under the rock at the gate.", "They go out one at a time."],
+];
+/// And the tape, wound back: how each call began.
+pub const TAPE: [[&str; 2]; 2] = [
+    ["You wind the tape back. The foreman looks at his watch, and nods.", "They knock the props out themselves."],
+    ["In the same minute, a Works man holds the wire to Edda's ear.", "Both calls were theirs."],
+];
+pub const CAUGHT: &str = "We only wanted to see which way you'd run.";
 pub const CLAWS: [&str; 2] = ["The foreman is walking home alone.", "He hums."];
 pub const CLAWS_BUTTONS: [(&str, &str); 3] = [("Let him go home", "No."), ("Tell someone", "Who?"), ("Settle it with your claws", "")];
 
-pub const MORNING: &[&str] = &[
-    "Nobody saw.",
-    "In the morning the Works thanks you for standing by.",
-    "Its doctor wires a small gauge in behind your ear, as he does for every man they trust.",
-];
+pub const MORNING: [&str; 3] = ["Nobody saw.", "In the morning the Works thanks you", "Its doctor wires a small gauge in behind your ear, as he does for every man they trust."];
+/// What it thanks him for, by which call he took.
+pub const THANKS: [&str; 2] = ["for coming.", "for trying to catch Edda."];
 
 pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, the gauge clicks when one is nearly full.";
 pub const RADIO_FIRST: [&str; 2] = ["You're doing well. Just a little more.", "Stay hidden. They look for their spy among the kind ones."];
