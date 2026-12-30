@@ -79,6 +79,27 @@ fn main() {
         }
         return;
     }
+    // `street:1` looks up the street as they wonder more and more, with him walking by.
+    if told("street:").is_some() {
+        for (k, sus) in [2, 8, 14, 19].into_iter().enumerate() {
+            world.run.sus = sus;
+            world.run.night = 2;
+            world.case_on = false;
+            world.folk = mole::street::regulars();
+            world.man.put(mole::place::Place::Street, vec2(-3.2, 1.0), -1.6);
+            world.wondered = k.saturating_sub(1) as u8;
+            world.sayings.clear();
+            world.enters(mole::night::Scene::Free);
+            for tick in 0..420 {
+                let walks = Input { up: true, ..Input::NONE };
+                world.step(if tick > 90 { &walks } else { &Input::NONE }, &mut Vec::new());
+                if tick % 100 == 99 {
+                    picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{k}{tick:03}.png", args[2]));
+                }
+            }
+        }
+        return;
+    }
     let mut was = (world.scene, world.man.place);
     let mut events = Vec::new();
     for tick in 0..(to * 60.0) as u32 {

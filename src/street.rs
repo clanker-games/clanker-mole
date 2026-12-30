@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::World;
+use crate::{World, words};
 use crate::draw::{Mood, put, someone, stand};
 use crate::folk::{Someone, Way, Who};
 use crate::man::{toward, wrapped};
@@ -17,6 +17,8 @@ const HANGS: f32 = 0.86;
 /// How high the floor of the scaffold is.
 pub const SCAFFOLD: f32 = 1.32;
 const SOUTH: f32 = std::f32::consts::FRAC_PI_2;
+/// How far a camera's lamp goes, in meters.
+const REACH: f32 = 13.0;
 const HUT: Vec2 = north(17.5, 21.0);
 
 pub fn stands(who: Who, at: Vec2, faces: f32, way: Way) -> Someone {
@@ -77,6 +79,10 @@ impl World {
     pub fn street_steps(&mut self) {
         let wonder = self.wonder();
         // Two men wait, on a night when nothing else is staged there.
+        if wonder > self.wondered && self.scene == Scene::Free && self.man.place == Place::Street && self.since > 1.0 {
+            self.wondered = wonder;
+            self.says("", words::WONDER[usize::from(wonder) - 1]);
+        }
         let waits = wonder >= 3 && matches!(self.scene, Scene::Free | Scene::Dusk);
         let there = self.folk.iter().any(|one| one.who == Who::Thug);
         if waits && !there {
@@ -87,7 +93,7 @@ impl World {
         let eyes = self.man.at;
         let tube = self.on_tube();
         // On a bad screen they move a few times a second.
-        if tube && self.tick % 8 != 0 {
+        if tube && !self.tick.is_multiple_of(8) {
             return;
         }
         for _ in 0..if tube { 8 } else { 1 } {
@@ -131,6 +137,16 @@ pub fn draw(d: &mut DrawList, world: &World, mood: Mood) {
         if world.wonder() >= 2 {
             let eye = lens(k) + Vec2::from_angle(*turn).at_height(-0.3) * 0.5;
             d.lamp(eye * M, 3.2 * M, Color::rgb(236, 48, 34)).strength(2.2).cone(Vec2::from_angle(*turn).at_height(-0.55), 0.2, 0.5);
+            // Its lamp goes along the street with him.
+            let far = world.man.at.distance(eye.ground());
+            if far < REACH && world.man.place == Place::Street && !world.on_tube() {
+                // It would be too weak by the time it reaches him: it is hung near him, on
+                // the line from the camera.
+                let on = eye.ground() + Vec2::from_angle(*turn) * far;
+                let from = (on - Vec2::from_angle(*turn) * 2.3).at_height(3.4);
+                let way = on.at_height(0.3) - from;
+                d.lamp(from * M, 7.0 * M, Color::rgb(255, 232, 214)).strength(3.6).cone(way * (1.0 / way.length()), 0.24, 0.33);
+            }
         }
     }
     for one in &world.folk {
@@ -159,6 +175,9 @@ pub fn draw(d: &mut DrawList, world: &World, mood: Mood) {
         d.lamp((DRAIN + vec2(-0.2, 0.0)).at_height(1.0) * M, 3.4 * M, Color::rgb(240, 150, 72)).strength(2.6);
     }
     if matches!(world.scene, Scene::Points | Scene::Tape) {
+        if world.scene == Scene::Tape {
+            d.lamp(vec3(-24.0, -18.6, 3.6) * M, 8.0 * M, Color::rgb(236, 220, 180)).strength(4.0);
+        }
         stand(d, "hut", HUT.at_height(0.0), 0.0);
         d.lamp((HUT + vec2(-0.3, 0.0)).at_height(1.7) * M, 5.5 * M, Color::rgb(240, 176, 92)).strength(3.2);
         stand(d, "pickers", north(0.0, 30.2).at_height(0.02), 0.0);

@@ -17,7 +17,7 @@ use mole::{BLOCK, SHOVE, SWIPE, USE, World, den};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// The kindest button each time.
-    Kind,
+    Gentle,
     /// The cruelest, and then only sleeps.
     Cruel,
     /// Weighs the bars, as one who reads the gauge does.
@@ -28,7 +28,7 @@ pub enum Kind {
     Any,
 }
 
-pub const KINDS: [Kind; 5] = [Kind::Kind, Kind::Cruel, Kind::Careful, Kind::Digger, Kind::Any];
+pub const KINDS: [Kind; 5] = [Kind::Gentle, Kind::Cruel, Kind::Careful, Kind::Digger, Kind::Any];
 
 pub struct Player {
     pub kind: Kind,
@@ -51,7 +51,7 @@ pub struct Player {
 const CELL: f32 = 0.2;
 
 fn hold(input: &mut Input, act: Act) {
-    *input = input.clone().holding(act);
+    *input = input.holding(act);
 }
 
 /// A way from `from` to within `near` of `to`, over the ground that is open.
@@ -96,7 +96,7 @@ pub fn way(place: Place, from: Vec2, to: Vec2, near: f32, dug: f32, folk: &[Vec2
 
 impl Player {
     pub fn new(kind: Kind, seed: u64) -> Player {
-        Player { kind, pulls: seed % 2 == 0, reads: 0.0, rng: Rng::new(seed), path: Vec::new(), to: None, rests: 0, wants: None, was: None, night: (0, 0), done: Vec::new(), stuck: 0 }
+        Player { kind, pulls: seed.is_multiple_of(2), reads: 0.0, rng: Rng::new(seed), path: Vec::new(), to: None, rests: 0, wants: None, was: None, night: (0, 0), done: Vec::new(), stuck: 0 }
     }
 
     /// What is held on the next step.
@@ -110,7 +110,7 @@ impl Player {
             self.night = (world.kept.falls, world.run.night);
             self.done.clear();
         }
-        let taps = world.tick % 8 == 0;
+        let taps = world.tick.is_multiple_of(8);
         match world.scene {
             Scene::Card(card) => {
                 let letters: usize = world.card_lines(card).iter().map(String::len).sum();
@@ -202,7 +202,7 @@ impl Player {
                     Kind::Cruel if world.scene == Scene::Sorry => *open.last().expect("one is open"),
                     Kind::Any if world.scene == Scene::Pick => open[self.rng.index(open.len())],
                     _ if world.scene != Scene::Case => open[0],
-                    Kind::Kind => *open.iter().min_by_key(|&&k| tone(k)).expect("one is open"),
+                    Kind::Gentle => *open.iter().min_by_key(|&&k| tone(k)).expect("one is open"),
                     Kind::Cruel => *open.iter().max_by_key(|&&k| tone(k)).expect("one is open"),
                     Kind::Careful | Kind::Digger => *open.iter().min_by_key(|&&k| weighs(k)).expect("one is open"),
                     Kind::Any => open[self.rng.index(open.len())],
@@ -213,7 +213,7 @@ impl Player {
         };
         let at = usize::from(world.pick);
         if at != wants {
-            if world.tick % 6 == 0 {
+            if world.tick.is_multiple_of(6) {
                 (input.up, input.down) = (wants < at, wants > at);
             }
         } else if world.since > self.reads.max(0.7) + if self.reads > 0.0 { 2.0 } else { 0.0 } && world.armed || world.held > 0.0 {
@@ -273,8 +273,8 @@ impl Player {
         match brawl.does {
             // He is a little late with it, as a person is.
             His::Winds => hold(input, BLOCK),
-            His::Covers if world.tick % 20 == 0 => hold(input, SHOVE),
-            _ if world.tick % 24 == 0 => hold(input, SWIPE),
+            His::Covers if world.tick.is_multiple_of(20) => hold(input, SHOVE),
+            _ if world.tick.is_multiple_of(24) => hold(input, SWIPE),
             _ => {}
         }
     }

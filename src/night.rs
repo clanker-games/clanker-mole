@@ -361,6 +361,7 @@ impl World {
     pub fn goal(&self) -> Option<(Vec2, &'static str)> {
         let home = |at: Vec2| if self.man.place == Place::Den { at } else { HATCH };
         match self.scene {
+            Scene::Points if self.man.at.distance(AT_LEVER) < 1.1 => Some((LEVER, "Pull it, or let it go by.")),
             Scene::Points => Some((LEVER, "Walk to the lever.")),
             Scene::Free => match self.case() {
                 Some(case) if case.place == self.man.place => Some((case.spot, case.job)),
@@ -386,6 +387,7 @@ impl World {
     fn begins_run(&mut self) {
         self.run = Run::new(&self.tuning.rules, &self.kept.ups);
         self.shown = self.bars();
+        self.wondered = 0;
         self.begins_night();
     }
 
@@ -635,7 +637,7 @@ impl World {
         let letters: usize = self.card_lines(card).iter().map(String::len).sum();
         let typed = self.since * LETTERS;
         if typed < letters as f32 {
-            if self.tick % 5 == 0 && self.since > 0.3 {
+            if self.tick.is_multiple_of(5) && self.since > 0.3 {
                 events.push(Event::Types);
             }
             if on && self.since > 0.35 {
@@ -745,11 +747,15 @@ impl World {
     }
 
     fn points_step(&mut self, input: &Input, events: &mut Vec<Event>) {
+        // First he looks where the foreman points.
+        if self.sees_hut() {
+            return;
+        }
         let near = self.man.at.distance(AT_LEVER) < 1.1;
         match &mut self.tram {
             None => {
                 // It waits for one who looks round, though not for ever.
-                if near || self.since > 16.0 {
+                if near || self.since > 20.0 {
                     self.tram = Some(Tram { at: -27.0, pulled: false });
                     events.push(Event::Tram);
                 }
@@ -796,6 +802,11 @@ impl World {
         } else {
             self.man.heads(Vec2::ZERO, 0.0);
         }
+    }
+
+    /// Whether the picture is still of the hut that the foreman speaks of.
+    pub fn sees_hut(&self) -> bool {
+        self.scene == Scene::Points && self.since < 3.6
     }
 
     fn begins_tape(&mut self) {
@@ -1101,8 +1112,8 @@ impl World {
         }
         let dug = self.dug();
         self.man.is_held(dug, hurt, self.tick);
-        for side in 0..2 {
-            if !stood[side] && self.man.person.stands_on(side) && self.man.vel.length() > 0.2 {
+        for (side, stood) in stood.into_iter().enumerate() {
+            if !stood && self.man.person.stands_on(side) && self.man.vel.length() > 0.2 {
                 events.push(Event::Step { x: self.man.at.x, y: self.man.at.y, wet: self.man.place == Place::Street });
             }
         }

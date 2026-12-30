@@ -55,6 +55,6 @@ fn every_kind_of_player_comes_to_an_end_and_starts_again() {
     println!("{ends:#?}");
     // The kindest is found out and the cruelest is lost to wrath: neither way is safe.
     let seen = |kind: Kind, end: &str| ends.keys().any(|key| key.starts_with(&format!("{kind:?} {end}")));
-    assert!(seen(Kind::Kind, "Found"), "{ends:?}");
+    assert!(seen(Kind::Gentle, "Found"), "{ends:?}");
     assert!(seen(Kind::Cruel, "Wrath"), "{ends:?}");
 }

@@ -56,6 +56,6 @@ fn main() {
         let mut encoder = device.create_command_encoder(&Default::default());
         gpu.draw(&mut encoder, &parts, assets, canvas, size, 4);
         queue.submit([encoder.finish()]);
-        gpu.read_back().expect("a frame was drawn").write_png(&format!("{}_{frame:05}.png", args[1]), 1).expect("the picture is written");
+        gpu.read_back().expect("a frame was drawn").write_png(format!("{}_{frame:05}.png", args[1]), 1).expect("the picture is written");
     }
 }

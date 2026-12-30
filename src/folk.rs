@@ -142,13 +142,15 @@ pub struct Someone {
     pub up: f32,
     /// They have stopped talking.
     pub hushed: bool,
+    /// The way they face when nobody bothers them.
+    pub home: f32,
     pub person: Person,
 }
 
 impl Someone {
     pub fn new(who: Who, at: Vec2, faces: f32, way: Way) -> Someone {
         let feet = (at * M).at_height(Place::Street.floor(at) * M);
-        Someone { who, at, faces, way, to: None, pace: 1.1, looks: 0.0, nods: 0.0, up: 0.0, hushed: false, person: Person::new(&who.build(), &who.walk(), feet, faces) }
+        Someone { who, at, faces, way, to: None, pace: 1.1, looks: 0.0, nods: 0.0, up: 0.0, hushed: false, home: faces, person: Person::new(&who.build(), &who.walk(), feet, faces) }
     }
 
     /// Stands `up` meters over the street, on what is built there.
@@ -171,6 +173,11 @@ impl Someone {
                 self.at += step;
                 faces = toward(faces, step.angle(), 0.1);
             }
+        }
+        if self.to.is_none() && !matches!(self.way, Way::Slumps | Way::Sits | Way::Bound | Way::Works) {
+            // Who has stopped talking turns all the way round to him, and back when he is gone.
+            let to = eyes.filter(|_| self.hushed).map_or(self.home, |eyes| (eyes - self.at).angle());
+            faces = toward(faces, to, 0.045);
         }
         self.faces = faces;
         let turn = eyes.map_or(0.0, |eyes| crate::man::wrapped((eyes - self.at).angle() - self.faces));

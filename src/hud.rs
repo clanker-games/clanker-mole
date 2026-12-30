@@ -77,7 +77,7 @@ fn tube(d: &mut DrawList, tick: u32, label: &str) {
     d.rect(Rect::new(left + wide, 0.0, left, H), black);
     let pale = Color::rgb(196, 210, 202);
     SAID.say(d, vec2(left + 12.0, 12.0), label, pale, "hud");
-    if tick / 30 % 2 == 0 {
+    if (tick / 30).is_multiple_of(2) {
         d.round_rect(Rect::new(left + wide - 22.0, 12.0, 8.0, 8.0), 4.0, Color::rgb(196, 60, 48));
     }
 }
@@ -107,7 +107,7 @@ fn gauge(d: &mut DrawList, world: &World, at: Vec2, bars: usize, turns: [i32; 4]
         if by != 0 {
             let to = (now + by as f32).clamp(0.0, full);
             let (from, to) = (now.min(to), now.max(to));
-            let blink = world.tick / 14 % 2 == 0;
+            let blink = (world.tick / 14).is_multiple_of(2);
             let color = if by > 0 { WORSE } else { BETTER };
             d.rect(Rect::new(x + unit * from, y, unit * (to - from), 6.0), faded(color, if blink { 1.0 } else { 0.62 }));
         }
@@ -143,7 +143,7 @@ fn hours(d: &mut DrawList, world: &World, spends: i32) {
         let at = Rect::new(x + k as f32 * 21.0, 28.0, 16.0, 10.0);
         let lit = k < left;
         let goes = lit && k >= left - spends;
-        let color = if goes { faded(WORSE, if world.tick / 14 % 2 == 0 { 1.0 } else { 0.5 }) } else if lit { AMBER } else { Color::rgb(44, 44, 38) };
+        let color = if goes { faded(WORSE, if (world.tick / 14).is_multiple_of(2) { 1.0 } else { 0.5 }) } else if lit { AMBER } else { Color::rgb(44, 44, 38) };
         d.round_rect(at, 3.0, Color::rgb(24, 25, 22));
         d.round_rect(Rect::new(at.x + 2.5, at.y + 2.0, 11.0, 6.0), 2.5, color);
     }
@@ -408,7 +408,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
         Scene::Gauge { bar } => {
             let bars = usize::from(bar).min(3) + 1;
             // It flickers as it comes on.
-            let on = world.since > 0.5 || world.tick / 3 % 2 == 0;
+            let on = world.since > 0.5 || (world.tick / 3).is_multiple_of(2);
             gauge(d, world, foot, if on { bars } else { bars - 1 }, [0; 4]);
             let text = Bar::ALL.get(usize::from(bar)).map_or(words::GAUGE_LAST, |&bar| words::bar(bar).1);
             saying(d, "The gauge", text, 282.0);
@@ -420,7 +420,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
             HUGE.print(d, vec2((W - HUGE.wide(&text)) / 2.0, 92.0), text, faded(INK, share), "hud");
         }
         Scene::Points => {
-            if world.tram.is_none_or(|tram| tram.at < 0.0) {
+            if world.tram.is_none_or(|tram| tram.at < 0.0) && !world.sees_hut() {
                 goal(d, world);
                 let near = world.man.at.distance(crate::night::AT_LEVER) < 1.1;
                 if near && world.tram.is_some_and(|tram| !tram.pulled) {
@@ -431,7 +431,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
                     let share = (world.held / world.tuning.hold).clamp(0.0, 1.0);
                     d.rect(Rect::new(x - 9.0, 340.0, (wide + 18.0) * share, 3.0), WORSE);
                     SAID.print(d, vec2(x, 329.0), text, INK, "hud");
-                } else if world.since < 14.0 && !near {
+                } else if world.since < 18.0 && !near {
                     middle(d, &SMALL, H - 16.0, "WASD or the left stick to walk, the mouse or the right stick to look, {hurry} to hurry", DIM, "hud");
                 }
             }

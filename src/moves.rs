@@ -185,10 +185,10 @@ impl Body {
         let mut pose = Pose::trunk(b, hips, a[LEAN], a[ASIDE]);
         pose.twist(a[HIPS], a[CHEST]);
         pose.look(a[NOD], a[TURN]);
-        for side in 0..2 {
+        for (side, out) in out.into_iter().enumerate() {
             let sign = if side == 0 { -1.0 } else { 1.0 };
-            pose.step(b, side, vec3(-sign * apart, sign * wide, 0.0) * leg, 0.0, out[side]);
-            pose.knees[side] = vec3(1.0, sign * (0.12 + 0.7 * out[side]), 0.0);
+            pose.step(b, side, vec3(-sign * apart, sign * wide, 0.0) * leg, 0.0, out);
+            pose.knees[side] = vec3(1.0, sign * (0.12 + 0.7 * out), 0.0);
             let k = LEFT + 4 * side;
             pose.arm(b, side, a[k], a[k + 1], a[k + 2], a[k + 3]);
         }

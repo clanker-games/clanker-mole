@@ -1,6 +1,6 @@
 # Mole
 
-A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. It is empty so far: the world clears the canvas.
+A 3D game on Clanker Engine, a Rust engine made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. He is half mole, half man, and a spy in the Works: seven nights, a choice each, four bars, and a street that slowly stops talking to him. `docs/plan.md` says what this piece is for.
 
 ## Tools
 
@@ -11,15 +11,18 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 
 ## The project
 
-- The canvas is 320×180. The window scales it ×4, and screenshots ×2 unless `--scale` says otherwise.
-- The origin is top-left, +x is right, +y is down. Units are pixels and seconds.
+- The canvas is 640×360. The world is drawn at 640×360 at most and enlarged, `SCENE_DRAW_MAX`, and the letters over it are as sharp as the window.
+- The rules count in meters, x to the east and y to the **south**, z up; `place::north(x, n)` turns a place of the art, which counts north, into one of the game. A scene has 32 units to a meter, `place::M`. Seconds are seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
-- `src/lib.rs` is the game, a `World` that implements the engine's `Game`, whose `NAME` is `mole` and `TITLE` `Mole`. `tuning.toml` holds its tuning, `bg_color = "#202838"`, the clear color. Asset files go in `assets/`, which does not exist yet.
-- The buttons are `left`, `right`, `up`, `down`, `a`, `b` and `start`. In the window: arrows or WASD, Space or Z for `a`, X for `b`, Enter for `start`. Game code reads `Input`, never keys. Name a button in the game's text as `{a}`, `{b}` or `{start}`, never as a key, so a player on a gamepad reads its own buttons; a line of what the buttons do is the engine's `HintBar` ("Teaching the controls" in the engine's docs/guide.md). A tutorial is the engine's `Lesson` steps and `Lessons` in the state ("Lessons" there), never hand-made flags.
-- The mouse is read only by a game that sets `Game::POINTER`: then `Input` has the left, right and middle buttons and the pointer in canvas pixels, and scripts write it as `mouse_left@120,40`. A game that turns its view with the mouse sets `Game::LOOK` instead, never both: the window holds the mouse, `input.look` is how far it moved in the step, there is no pointer, and scripts write a move as `~dx,dy`. The guide has the rest.
+- `src/lib.rs` is the `World` and its cameras, `night.rs` which screen is up and what the buttons do on it, `rules.rs` the plan's rules with no picture, `words.rs` every word and how each case is staged, `hud.rs` what is drawn over the picture, `street.rs`, `den.rs` and `draw.rs` the places, `man.rs` and `moves.rs` the Lodger, `folk.rs` everyone else, `brawl.rs` the fight. `tuning.toml` holds every number, the seven cases among them.
+- `src/rules.rs` is `sim.py` of the plan line for line, and `tests/rules.rs` holds it to 240 of its runs. Change a rule in the plan first, write `tests/data/nights.txt` again with `scripts/rules/trace.py FOLDER`, then change it here.
+- `src/art.rs`, `assets/*.mesh`, `palette.txt` and `surfaces.txt` are written by `python scripts/art/export.py`, `src/letters/courier.rs` by `scripts/letters.py`. Never edit them by hand.
+- Suspicion has no bar and no number, by the owner's word. Never show one: the street says it, `World::wonder`.
+- Walking is WASD or the left stick, looking the mouse or the right stick, and the rest the game's own actions, `World::ACTIONS`: `use`, `hurry`, `swipe`, `block`, `shove`. Name one in a text as `{use}`, never as a key.
+- To look at screens, `cargo run -q --release --example tour -- careful 4 out/t/a reads:2` has one of the players of `tests/player` play and writes each screen as the window draws it. `cases:1`, `watches:1` and `street:1` look at each case, each camera and the street as it grows wary. `--example film` does it for a script of buttons.
 - A game in 3D, one whose `draw` opens a `d.scene(camera)`, sets `const GPU_SCENE: bool = true;` in its `impl Game` with its first scene, so the window draws it on the GPU, sharper and several times faster. A test in `tests/world.rs` fails without it. Put layers, lights and blends before the scene, since one after it sends the frame back to the CPU. `sim` and its screenshots are the CPU's either way, and F3 in the window says which drew. "Scenes" in the guide has the rest.
 - Any other key, a letter say, and a gamepad's shoulders, triggers and right stick reach the game only as actions of its own, `Game::ACTIONS`: `Action::new("ult", "Ultimate").key(Bind::Q).pad(Bind::PadRB)`, read with `input.held(ULT)` and named in text as `{ult}`. The player rebinds them in the menu's `Controls`, so never write a key's name in the game's text where a mark names it. No mark names the arrows, the mouse or a gamepad's sticks: write those as words, `arrows` or `the left stick`. Scripts hold one by its name, `ult:10`. "Actions" in the guide has the rest.
-- `tests/dependencies.rs` checks the dependencies, and `tests/world.rs` the assets folder and the cleared canvas. The files of `tests/` are modules of one program, so a new one adds its line to `tests/main.rs`; a test fails if it does not.
+- `tests/dependencies.rs` checks the dependencies, `tests/world.rs` the assets, every screen and the saves, `tests/plays.rs` whole runs by five kinds of player, and `tests/walks.rs` his feet. The files of `tests/` are modules of one program, so a new one adds its line to `tests/main.rs`; a test fails if it does not.
 - `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for Windows, Linux and the browser from it.
 - `NOTES.md` is what changed for the players, which each release carries and the launcher and the games page show: a draft under `# Next`, then each release's notes, newest first. The guide's "Release notes" has its shape.
 - A game with achievements lists them in `Game::ACHIEVEMENTS` and says which hold in `Game::achievements` (A206). `cargo ship achievements` writes their words to `achievements.json`, which each release carries for the launcher: run it after a change of the list and commit the file, or `cargo ship` fails. Never rename or drop one that was released, since players have it under its name. The guide's "Achievements" has the rest.

@@ -155,6 +155,8 @@ pub struct World {
     pub back: bool,
     /// Those he made amends to have dug for him.
     pub helped: bool,
+    /// How near they had come when he last noticed.
+    pub wondered: u8,
     pub came: Vec<Came>,
     pub was_turned: Vec<Bar>,
     pub offers: Vec<Upgrade>,
@@ -222,6 +224,7 @@ impl World {
         }
         let at = |x: f32, north: f32, up: f32| vec3(x, -north, up);
         match self.scene {
+            Scene::Points if self.sees_hut() => look((at(12.4, 18.9, 1.7), at(17.4, 21.0, 1.35))),
             Scene::Points => match self.tram {
                 Some(tram) if tram.at >= 0.0 && !tram.pulled => look((at(11.4, 18.7, 1.75), at(16.0, 21.1, 1.25))),
                 Some(tram) if tram.at >= 0.0 => look((at(3.3, 33.0, 1.7), at(-0.9, 26.6, 1.0))),
@@ -360,6 +363,7 @@ impl Game for World {
             last: None,
             back: false,
             helped: false,
+            wondered: 0,
             came: Vec::new(),
             was_turned: Vec::new(),
             offers: Vec::new(),
@@ -395,7 +399,7 @@ impl Game for World {
         if std::mem::take(&mut self.new_save) {
             events.push(Event::Night { night: self.run.night });
         }
-        self.prev = input.clone();
+        self.prev = *input;
     }
 
     fn draw(&self, d: &mut DrawList) {
@@ -447,6 +451,12 @@ impl Game for World {
         voices.play("tubes").level(if street || card { 0.0 } else { 0.5 * light });
         // The Works is louder the nearer its gate, and as he gives up.
         let near = if street { ((-self.man.at.y - 4.0) / 24.0).clamp(0.0, 1.0) } else { 0.2 };
+        // Talk in the street, until they stop as he comes near.
+        let talks = self.folk.iter().filter(|one| matches!(one.way, folk::Way::Talks) && !one.hushed);
+        let talk = talks.map(|one| one.at.distance(self.man.at)).fold(99.0, f32::min);
+        voices.play("talk").level(if street && !self.on_tube() { (1.0 - talk / 14.0).clamp(0.0, 1.0) * light } else { 0.0 });
+        let turns = street && self.wonder() >= 2 && self.man.vel.length() > 0.1;
+        voices.play("servo").level(if turns { 0.8 } else { 0.0 });
         voices.play("works").level((0.25 + 0.45 * near + 0.4 * mood.gloom) * quiet);
         let anger = if card { 0.0 } else { ((mood.anger - 0.6) / 0.4).clamp(0.0, 1.0) };
         voices.play("blood").level(anger * 0.9).pitch(1.0 + 0.25 * anger);

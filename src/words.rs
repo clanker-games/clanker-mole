@@ -468,4 +468,7 @@ pub fn end(end: End, last: Option<&str>, wall: bool, way_up: bool) -> Vec<&'stat
     }
 }
 
+/// What he notices, once for each step nearer that they come. Nothing says it in a number.
+pub const WONDER: [&str; 3] = ["They stop talking when you come near.", "The camera on the wall turns after you.", "Two men are waiting by your hatch. One more slip, and they come in."];
+
 pub const NEXT: &[&str] = &["The Works makes another one.", "The operation finds him, and he is ready to talk.", "He wakes up in the same den."];
