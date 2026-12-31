@@ -35,8 +35,8 @@ pub enum How {
     Case,
     /// What it means that people go quiet.
     Quiet,
-    /// What the gauge says out in the street.
-    Gauge,
+    /// What brings a bar down that is nearly full.
+    High,
     /// Why he would watch the screens.
     Watch,
     /// Why he would dig.
@@ -80,8 +80,8 @@ impl How {
             How::Exhausted => world.scene == Scene::Tired,
             How::Look => free(Place::Street),
             // Not on his way to the night's case: he has enough to read there.
-            How::Quiet | How::Gauge => free(Place::Street) && !world.case_on,
-            How::Watch | How::Dig => free(Place::Den) && !world.case_on,
+            How::Quiet => free(Place::Street) && !world.case_on,
+            How::Watch | How::High | How::Dig => free(Place::Den) && !world.case_on,
             How::Crippled | How::Despair => free(Place::Den),
         }
     }
@@ -137,7 +137,7 @@ impl World {
         if !self.kept.opened {
             return;
         }
-        for how in [How::Look, How::Case, How::Quiet, How::Gauge, How::Watch, How::Dig, How::Wrath, How::Crippled, How::Exhausted, How::Despair] {
+        for how in [How::Look, How::Case, How::Quiet, How::High, How::Watch, How::Dig, How::Wrath, How::Crippled, How::Exhausted, How::Despair] {
             if !self.knows(words::how(how).0) && !self.lessons.iter().any(|lesson| lesson.how == how) && how.fits(self) && self.is_new(how) {
                 self.lessons.push(Lesson { how, time: 0.0 });
             }
@@ -166,7 +166,7 @@ impl World {
         match how {
             How::Look | How::Case | How::Wrath | How::Exhausted => true,
             How::Quiet => self.wonder() >= 1,
-            How::Gauge => self.nearly(),
+            How::High => Bar::ALL.into_iter().any(|bar| self.nearly(bar)),
             How::Watch => self.run.can_watch(),
             How::Dig => matches!(self.spot(), Some((Spot::Face, _))),
             How::Crippled => self.turned(Bar::Wounds),
@@ -193,11 +193,15 @@ impl World {
             return Vec::new();
         }
         let (r, run) = (&self.tuning.rules, &self.run);
+        // At the end of his tunnel the room is out of sight, until it is time for bed.
+        if self.man.in_tunnel() && run.hours > 0 {
+            return Vec::new();
+        }
         let near = self.spot().map(|(spot, _)| spot);
         let all: &[(Spot, Vec2, f32, bool)] = match self.man.place {
             Place::Street => &[(Spot::Gin, GIN, 1.35, run.hours >= run.among_hours(r) && self.wonder() >= 1)],
             Place::Den => &[
-                (Spot::Face, vec2(0.0, 0.15), 2.05, run.can_dig(r) && !self.man.in_tunnel()),
+                (Spot::Face, vec2(0.0, 0.15), 2.05, run.can_dig(r)),
                 (Spot::Chair, den::CHAIR + vec2(0.0, -0.5), 1.45, run.can_watch()),
                 (Spot::Stove, STOOL + vec2(1.05, 0.0), 1.55, run.hours >= run.home_hours(r)),
                 (Spot::Crate, CRATE, 0.95, run.can_have()),

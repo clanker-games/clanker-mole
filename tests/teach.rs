@@ -10,7 +10,7 @@ use mole::{Begin, Tuning, World, words};
 
 use crate::player::{Kind, Player};
 
-const ALL: [How; 10] = [How::Look, How::Case, How::Quiet, How::Gauge, How::Watch, How::Dig, How::Wrath, How::Crippled, How::Exhausted, How::Despair];
+const ALL: [How; 10] = [How::Look, How::Case, How::Quiet, How::High, How::Watch, How::Dig, How::Wrath, How::Crippled, How::Exhausted, How::Despair];
 
 /// Plays until `falls` runs are over, and gives each lesson that showed, in order, with the
 /// times that the eye went to his tunnel.
@@ -45,7 +45,7 @@ fn each_thing_is_told_once_and_all_again_only_when_asked() {
         }
         seen.extend(all);
     }
-    for how in [How::Look, How::Case, How::Quiet, How::Gauge, How::Watch, How::Dig] {
+    for how in [How::Look, How::Case, How::Quiet, How::High, How::Watch, How::Dig] {
         assert!(seen.contains(&how), "nobody was told {how:?}: {seen:?}");
     }
     let (all, tunnels) = told(Kind::Gentle, 1, Teach::Always, 2);

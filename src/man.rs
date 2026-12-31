@@ -5,7 +5,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::moves::{Arm, Body, LODGER, Leg};
-use crate::rules::{Place as Holds, Run, Slot};
+use crate::rules::{Place as Holds, Run, Slot, Vice};
 use crate::place::{CM, M, Place};
 use crate::{HURRY, Tuning};
 
@@ -31,7 +31,7 @@ pub enum Doing {
     Hurt { from: f32 },
     /// A hand on a lever, or a switch, before him.
     /// Something goes to his mouth.
-    Takes,
+    Takes { vice: Vice },
     /// A receiver at his ear.
     Listens,
     /// His right hand goes to where his left arm was.
@@ -136,7 +136,7 @@ impl Man {
 
     /// How far his crutch leans beside him, 0 to 1: it does while he has both hands to use.
     pub fn leans(&self) -> f32 {
-        if matches!(self.doing, Doing::Takes | Doing::Listens | Doing::Climbs { .. }) { 1.0 } else { self.sat }
+        if matches!(self.doing, Doing::Takes { .. } | Doing::Listens | Doing::Climbs { .. }) { 1.0 } else { self.sat }
     }
 
     /// Puts him somewhere at once.
@@ -257,13 +257,13 @@ impl Man {
             Doing::Shoves => man.shoves(self.time),
             Doing::Blocks { struck } => man.blocks(struck),
             Doing::Hurt { from } => man.hurts(from, self.time),
-            Doing::Takes => takes(&man, self.time, false),
-            Doing::Listens => takes(&man, self.time.min(1.9), true),
+            Doing::Takes { vice } => takes(&man, self.time, Some(vice)),
+            Doing::Listens => takes(&man, self.time.min(1.9), None),
             Doing::Feels => feels(&man, self.time),
             Doing::Down => man.goes(&self.person, self.limps),
         };
         let mut hold = hold;
-        if man.leg == Leg::Crutch && !matches!(self.doing, Doing::Walks | Doing::Takes | Doing::Listens | Doing::Climbs { .. } | Doing::Down) {
+        if man.leg == Leg::Crutch && !matches!(self.doing, Doing::Walks | Doing::Takes { .. } | Doing::Listens | Doing::Climbs { .. } | Doing::Down) {
             man.leans(&self.person, &mut hold, self.sat);
         }
         let place = self.place;
@@ -397,9 +397,13 @@ fn feels(man: &Body, time: f32) -> Hold {
     Hold::new(FEELS, pose).on_feet().over(12)
 }
 
+/// His lips at the right side of his jaw, from the joint of his head: ahead, to his right and
+/// up, in meters.
+pub const LIPS: Vec3 = vec3(0.187, 0.028, 0.008);
+
 /// The right hand goes to the table, then to his mouth, and then down in front of him.
-/// To his ear, it stays.
-fn takes(man: &Body, time: f32, ear: bool) -> Hold {
+/// To his ear, with nothing to take, it stays.
+fn takes(man: &Body, time: f32, vice: Option<Vice>) -> Hold {
     let (b, cm) = (&man.build, man.cm);
     let share = |from: f32, to: f32| {
         let x = ((time - from) / (to - from)).clamp(0.0, 1.0);
@@ -407,7 +411,13 @@ fn takes(man: &Body, time: f32, ear: bool) -> Hold {
     };
     let (reaches, lifts, leaves) = (share(0.1, 0.55), share(0.75, 1.35), share(2.9, 3.4));
     let mut pose = Pose::trunk(b, vec3(0.0, 0.0, b.stands() - 1.5 * cm), 0.1 + 0.16 * reaches * (1.0 - lifts), 0.0);
-    pose.look(0.3 - 0.55 * lifts * (1.0 - leaves), 0.0);
+    // To drink he puts his head back, and his snout goes up out of the way.
+    let back = match vice {
+        Some(Vice::Drink) => 0.62,
+        Some(Vice::Coffee) => 0.36,
+        _ => 0.0,
+    } * lifts * (1.0 - share(1.9, 2.35));
+    pose.look(0.3 - 0.55 * lifts * (1.0 - leaves) - back, 0.0);
     for side in 0..2 {
         let sign = if side == 0 { -1.0 } else { 1.0 };
         pose.step(b, side, vec3(-sign * 4.0 * cm, sign * 11.0 * cm, 0.0), 0.0, 0.15);
@@ -415,12 +425,24 @@ fn takes(man: &Body, time: f32, ear: bool) -> Hold {
         pose.arm(b, side, 0.1, 0.12, 0.4, 0.1);
     }
     let rest = pose.hands[1];
-    let table = if ear { vec3(-8.0, 34.0, 128.0) } else { vec3(46.0, 12.0, 72.0) } * cm;
-    let mouth = pose.neck + if ear { vec3(6.0, 19.0, -3.0) } else { vec3(27.0, 13.0, -7.0) } * cm;
+    let table = if vice.is_none() { vec3(-8.0, 34.0, 128.0) } else { vec3(46.0, 12.0, 72.0) } * cm;
+    // His wrist, by how what he holds is held: beside his lips, since his snout goes on over them.
+    let lips = pose.neck + (pose.face * LIPS.x + vec3(0.0, LIPS.y, 0.0) + pose.crown * LIPS.z) * M;
+    let mouth = match vice {
+        None => pose.neck + vec3(6.0, 19.0, -3.0) * cm,
+        Some(Vice::Smoke) => lips + vec3(0.0, 16.0, -11.0) * cm,
+        Some(Vice::Drink) => lips + vec3(5.0, 13.0, -7.0) * cm,
+        Some(Vice::Coffee) => lips + vec3(0.0, 12.0, -14.0) * cm,
+        Some(Vice::Worms) => lips + vec3(0.0, 16.0, -11.0) * cm,
+    };
     let at = rest + (table - rest) * reaches;
     let at = at + (mouth - at) * lifts;
     let at = at + (pose.neck + vec3(36.0, 17.0, -24.0) * cm - at) * share(1.9, 2.35);
-    pose.reach(1, at + (rest - at) * leaves, vec3(-0.3, 1.0, -0.8));
+    pose.reach(1, at + (rest - at) * leaves, match vice {
+        None => vec3(-0.3, 1.0, -0.8),
+        Some(Vice::Drink | Vice::Coffee) => vec3(0.4, 1.0, -1.1),
+        Some(_) => vec3(0.2, 1.0, -0.5),
+    });
     Hold::new(TAKES, pose).on_feet().over(10)
 }
 

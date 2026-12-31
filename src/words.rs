@@ -454,6 +454,16 @@ pub fn bar(bar: Bar) -> (&'static str, &'static str) {
     }
 }
 
+/// How he feels it outside, where he can't read the bar, that it is nearly full.
+pub fn nearly(bar: Bar) -> &'static str {
+    match bar {
+        Bar::Anger => "Your jaw is tight. Your anger is nearly full.",
+        Bar::Wounds => "You're bleeding again. Your wounds are nearly full.",
+        Bar::Fatigue => "Your legs drag. Your fatigue is nearly full.",
+        Bar::Gloom => "Every lamp looks dull. Your gloom is nearly full.",
+    }
+}
+
 /// What a bar has turned into, for as long as it lasts.
 pub fn turned(bar: Bar) -> (&'static str, &'static str) {
     match bar {
@@ -525,7 +535,7 @@ pub const MORNING: [&str; 3] = ["Nobody saw.", "In the morning the Works thanks 
 /// What it thanks him for, by which call he took.
 pub const THANKS: [&str; 2] = ["for coming.", "for trying to catch Edda."];
 
-pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, the gauge clicks when one is nearly full.";
+pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, you feel it when one is nearly full.";
 pub const RADIO_FIRST: [&str; 2] = ["You're doing well. Just a little more.", "Seven nights. Do what they ask, and stay hidden. They look for their spy among the kind ones."];
 pub const RADIO_HARSH: &str = "Don't tell me who it was. Tell me what was in the room.";
 pub const RADIO_BACK: &str = "How many nights did it last? Did you still take orders?";
@@ -608,7 +618,7 @@ pub fn how(how: How) -> (&'static str, &'static str) {
         How::Look => ("look", "The yellow mark is where you're wanted. {hurry} to hurry."),
         How::Case => ("case", "Every choice spends hours, the lamps at the top right, and moves your bars. The last line on it is what the Works will make of it."),
         How::Quiet => ("quiet", "They've begun to wonder about you. A cruel job settles them, and so does an evening at the table by your hatch."),
-        How::Gauge => ("gauge", "That's the gauge behind your ear: one of your bars is nearly full. You can read which one at home."),
+        How::High => ("high", "Don't let a bar fill up. The stove brings down anger and gloom, sleep brings down fatigue, and the crate has something for each."),
         How::Watch => ("watch", "Something you did is about to come out. An hour at the screens tonight, and it goes badly less often."),
         How::Dig => ("dig", "After five hours of digging it comes up at the far end of the street. Every job is nearer then, and you can slip away from a fight."),
         How::Wrath => ("wrath", "Only one thing ends this: a night given to the people you hurt that leaves your anger at 6 or less."),

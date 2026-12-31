@@ -7,7 +7,10 @@ use engine::assets::check_folder;
 use engine::parts::check_gpu;
 use engine::prelude::*;
 use mole::letters::{Line, read};
+use mole::man::{Doing, LIPS, Man};
 use mole::night::Scene;
+use mole::place::{M, Place};
+use mole::rules::{Bar, Vice};
 use mole::{Bars, Costs, Event, Tuning, World};
 
 use crate::player::{KINDS, Player};
@@ -118,5 +121,79 @@ fn a_night_goes_on_from_its_save_as_it_would_have() {
         assert_eq!(again.save(), Some(save), "the same save again");
         assert!(matches!(night, Event::Night { .. }));
         nights += 1;
+    }
+}
+
+/// He stands in the street with these bars, and all is quiet.
+fn out_with(anger: i32, gloom: i32) -> World {
+    let mut world = World::new(3, Tuning { begin: mole::Begin::Night, ..Tuning::default() });
+    world.kept.opened = true;
+    world.case_on = false;
+    world.run.sus = 0;
+    (world.run.anger, world.run.gloom) = (anger, gloom);
+    world.man.put(Place::Street, mole::place::BY_HATCH, 0.0);
+    world.sayings.clear();
+    world.enters(Scene::Free);
+    world
+}
+
+/// What is said over some seconds, each line once for each time it comes up.
+fn said(world: &mut World, seconds: u32) -> Vec<String> {
+    let mut lines = Vec::new();
+    for _ in 0..seconds * 60 {
+        world.step(&Input::NONE, &mut Vec::new());
+        lines.extend(world.sayings.first().filter(|line| line.time > 0.0 && line.time < 0.02).map(|line| line.text.clone()));
+    }
+    lines
+}
+
+#[test]
+fn a_bar_that_is_nearly_full_is_named_once_outside() {
+    let line = mole::words::nearly;
+    assert!(said(&mut out_with(19, 5), 20).is_empty(), "19 of 24 is not nearly full");
+
+    let mut world = out_with(20, 21);
+    assert_eq!(said(&mut world, 40), [line(Bar::Anger), line(Bar::Gloom)]);
+    // It goes down and comes back.
+    world.run.anger = 10;
+    assert!(said(&mut world, 5).is_empty());
+    world.run.anger = 22;
+    assert_eq!(said(&mut world, 20), [line(Bar::Anger)]);
+}
+
+#[test]
+fn the_music_is_the_streets_and_both_it_and_the_rain_can_be_turned_down() {
+    let level = |world: &World, name: &str| {
+        let mut voices = Voices::default();
+        world.voices(0, &mut voices);
+        voices.list().iter().find(|voice| voice.sound == name).expect("it is named on every frame").level
+    };
+    let mut world = out_with(5, 5);
+    world.dark = 0.0;
+    assert!(level(&world, "music_street") > 0.2 && level(&world, "rain") > 0.2);
+    (world.tuning.music, world.tuning.rain) = (0.0, 0.0);
+    assert_eq!((level(&world, "music_street"), level(&world, "rain")), (0.0, 0.0));
+    let mut world = out_with(5, 5);
+    world.man.put(Place::Den, mole::place::LADDER, 0.0);
+    assert_eq!(level(&world, "music_street"), 0.0);
+}
+
+#[test]
+fn his_hand_comes_to_his_lips_with_whatever_he_has() {
+    for vice in Vice::ALL {
+        for (arm, leg) in [(0, 0), (1, 1), (2, 2)] {
+            let mut man = Man::new(Place::Den, mole::night::CRATE + vec2(-0.1, 0.7), -1.57);
+            (man.arm, man.leg) = (arm, leg);
+            man.begins(Doing::Takes { vice });
+            for _ in 0..100 {
+                man.is_held(3.0, 0.0, 0);
+            }
+            let build = mole::man::body().build;
+            let joints = man.person.joints(&build);
+            let head = joints.bones(&build)[2];
+            let lips = head.at + head.turn.apply(LIPS * M);
+            let far = (joints.wrists[1] - lips).length() / M;
+            assert!((0.1..0.24).contains(&far), "{vice:?}: his wrist is {far:.2} m from his lips");
+        }
     }
 }

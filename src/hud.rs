@@ -68,7 +68,11 @@ fn tube(d: &mut DrawList, tick: u32, label: &str) {
     let (left, wide) = (80.0, 480.0);
     let black = Color::rgb(3, 4, 4);
     for k in 0..90 {
-        d.rect(Rect::new(left, k as f32 * 4.0, wide, 1.4), Color::rgba(0, 0, 0, 78));
+        d.rect(Rect::new(left, k as f32 * 4.0, wide, 1.6), Color::rgba(0, 0, 0, 96));
+    }
+    // The dots of a cheap tube, now that the world under them is drawn fine.
+    for k in 0..120 {
+        d.rect(Rect::new(left + k as f32 * 4.0, 0.0, 1.2, H), Color::rgba(0, 0, 0, 58));
     }
     let slow = tick / 5;
     for k in 0..46 {
@@ -128,20 +132,6 @@ fn gauge(d: &mut DrawList, world: &World, at: Vec2, bars: usize, turns: [i32; 4]
         let number = if number == "1 nights" { "1 night".to_string() } else { number };
         SMALL.print(d, vec2(x + long + 4.0, y - 0.5), number, if turned { WORSE } else { DIM }, "hud");
     }
-}
-
-/// The dial behind his ear, out in the street: it jumps as it clicks, and says no more.
-fn clicks(d: &mut DrawList, world: &World) {
-    let since = (world.tick % crate::night::CLICKS) as f32 * DT;
-    let lit = (1.0 - since * 4.0).max(0.0);
-    let at = vec2(26.0, H - 26.0);
-    d.round_rect(Rect::new(at.x - 12.0, at.y - 12.0, 24.0, 24.0), 12.0, Color::rgb(92, 74, 44));
-    d.round_rect(Rect::new(at.x - 9.5, at.y - 9.5, 19.0, 19.0), 9.5, Color::rgb(20, 20, 17));
-    let turn = 0.55 + 0.35 * lit;
-    let tip = at + Vec2::from_angle(-std::f32::consts::FRAC_PI_2 + turn) * 8.0;
-    d.stroke(&[at, tip], 1.6, WORSE);
-    d.round_rect(Rect::new(at.x - 2.0, at.y - 2.0, 4.0, 4.0), 2.0, INK);
-    SMALL.print(d, vec2(at.x + 17.0, at.y - 3.5), "click", faded(WORSE, 0.35 + 0.65 * lit), "hud");
 }
 
 /// Tonight's hours, a valve each, and the clock.
@@ -541,8 +531,6 @@ pub fn draw(d: &mut DrawList, world: &World) {
     if plays && !world.on_tube() {
         if world.tuning.bars == Bars::Always || world.man.place == Place::Den {
             gauge(d, world, foot, 4, turns);
-        } else if world.nearly() {
-            clicks(d, world);
         }
         hours(d, world, spends);
     }
