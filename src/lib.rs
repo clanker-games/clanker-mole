@@ -27,7 +27,7 @@ use brawl::Brawl;
 use draw::Mood;
 use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man};
-use night::{Came, Kept, Passes, Saying, Scene};
+use night::{Came, Card, Kept, Passes, Saying, Scene};
 use place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, M, Place, RUNGS, north};
 use rules::{Bar, Case, Choice, Rules, Run, Slot, Upgrade, Vice};
 
@@ -538,6 +538,12 @@ impl Game for World {
 
     fn listener(&self, _seat: u32) -> Option<Listener> {
         Some(self.camera().listener((self.man.at * M).at_height(1.6 * M)))
+    }
+
+    /// The launcher's time played (A226 of the engine) leaves out the cards that say what came
+    /// of a night or a run and wait for a press. The other cards tell the story, and are play.
+    fn in_play(&self, _seat: u32) -> bool {
+        !matches!(self.scene, Scene::Card(Card::Dawn | Card::End { .. } | Card::Next))
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {

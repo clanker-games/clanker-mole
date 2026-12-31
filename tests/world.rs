@@ -7,7 +7,7 @@ use engine::assets::check_folder;
 use engine::parts::check_gpu;
 use engine::prelude::*;
 use mole::letters::{Line, read};
-use mole::night::Scene;
+use mole::night::{Card, Scene};
 use mole::{Bars, Costs, Event, Tuning, World};
 
 use crate::player::{KINDS, Player};
@@ -119,4 +119,32 @@ fn a_night_goes_on_from_its_save_as_it_would_have() {
         assert!(matches!(night, Event::Night { .. }));
         nights += 1;
     }
+}
+
+#[test]
+fn the_cards_that_say_what_came_of_it_are_no_time_played() {
+    let mut world = World::new(2, Tuning::default());
+    let mut player = Player::new(KINDS[0], 2);
+    let (mut out, mut told) = (BTreeSet::new(), false);
+    // Through a whole run, its end and the next man's first steps.
+    for _ in 0..240_000 {
+        let on = world.in_play(0);
+        match world.scene {
+            Scene::Card(Card::Dawn) => assert!(!on, "what came of the night"),
+            Scene::Card(Card::End { .. }) => assert!(!on, "how the run ended"),
+            Scene::Card(Card::Next) => assert!(!on, "the next man"),
+            scene => assert!(on, "{scene:?} is play"),
+        }
+        if !on {
+            out.insert(format!("{:?}", world.scene).split(' ').next().unwrap().to_owned());
+        }
+        told |= matches!(world.scene, Scene::Card(Card::Home | Card::Morning));
+        if out.len() == 3 && on {
+            assert!(told, "a card of the story was seen, and is play");
+            return;
+        }
+        let input = player.input(&world);
+        world.step(&input, &mut Vec::new());
+    }
+    panic!("only {out:?} were seen");
 }

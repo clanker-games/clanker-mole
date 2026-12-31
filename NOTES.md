@@ -21,3 +21,7 @@ v0.3, dated today, and commits nothing. -->
 - When things go badly, somebody comes and offers to buy a part of you.
 - The angrier you are, the less you feel. It waits for you.
 - When you fall, one of three things stays for the next man.
+
+## Interface
+
+- The launcher shows how long you have played, without the menu, the title screen, and the cards at the end of a night and of a run.
