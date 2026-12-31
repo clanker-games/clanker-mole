@@ -23,6 +23,9 @@ bars = "home"
 # How a choice says what it costs: "plain", with its numbers, "blurred", with a mark or two or three, or
 # "hidden", with its hours alone.
 costs = "plain"
+# How often the game explains itself: "once", each thing the first time it matters, "always", all of
+# it again in every run, or "never". In the shipped game a row of the menu brings it all back.
+teach = "once"
 
 # The rules, as the plan's scripted runs have them ("FINAL VERSION" of sim.py), and the
 # start of first_playable.py. `tests/rules.rs` replays nights of those runs, so a number

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::moves::{Arm, Body, LODGER, Leg};
 use crate::rules::{Place as Holds, Run, Slot};
-use crate::place::{CM, M, Place, north};
+use crate::place::{CM, M, Place};
 use crate::{HURRY, Tuning};
 
 pub fn body() -> Body {
@@ -74,6 +74,17 @@ pub const DESK: f32 = 82.0;
 pub const LADDER_TIME: f32 = 1.7;
 pub const LADDER_HIGH: f32 = 2.35;
 
+const PI: f32 = std::f32::consts::PI;
+const NORTH: f32 = -std::f32::consts::FRAC_PI_2;
+const SOUTH: f32 = std::f32::consts::FRAC_PI_2;
+/// From here on he is in his tunnel.
+const MOUTH: f32 = -1.35;
+/// The middle of his den, and how far from it the eye goes round it.
+const MIDDLE: Vec2 = vec2(0.0, -2.95);
+const ROUND: Vec2 = vec2(2.2, 2.63);
+/// How far the view is turned before the eye goes round.
+const LEANS: f32 = 0.5;
+
 /// How far down he looks as he sets out: his feet and the road before them are seen.
 const PITCH: f32 = 0.2;
 
@@ -133,6 +144,9 @@ impl Man {
         (self.place, self.at, self.faces, self.yaw, self.up, self.vel) = (place, at, faces, faces, 0.0, Vec2::ZERO);
         self.goes_by = faces;
         self.pitch = PITCH;
+        if place == Place::Den {
+            self.yaw = if self.in_tunnel() { SOUTH } else { NORTH };
+        }
         if self.person.limp.is_some() {
             return self.stands_up(at, faces);
         }
@@ -164,6 +178,12 @@ impl Man {
         let by = vec2(f32::from(input.look.0), f32::from(input.look.1)) * tuning.look_speed;
         self.yaw = wrapped(self.yaw + by.x);
         self.pitch = (self.pitch + by.y).clamp(-0.5, 0.85);
+    }
+
+    /// The view of his den, turned to his tunnel by a share of the way, 0 to 1.
+    pub fn turns_to(&mut self, tunnel: f32) {
+        (self.yaw, self.pitch) = (wrapped(NORTH + PI * tunnel), PITCH);
+        self.goes_by = NORTH;
     }
 
     /// Goes the way the buttons say, as the eye sees it.
@@ -199,7 +219,7 @@ impl Man {
         if self.vel.length() < 0.03 {
             self.vel = Vec2::ZERO;
         }
-        let was = self.at;
+        let (was, tunnel) = (self.at, self.in_tunnel());
         // A case can have him stand where he could not walk: he comes out of there.
         let near = self.place.nearest(self.at, dug);
         self.at = if near == self.at { self.place.go(self.at, self.vel * DT, dug) } else { self.at + (near - self.at) * 0.15 + (near - self.at).normalized() * 0.01 };
@@ -207,6 +227,10 @@ impl Man {
             self.faces = toward(self.faces, to.angle(), 0.13);
         }
         self.vel = (self.at - was) * (1.0 / DT);
+        if self.in_tunnel() != tunnel {
+            // The view goes with him, into the tunnel and out of it.
+            (self.yaw, self.pitch) = (if tunnel { NORTH } else { SOUTH }, PITCH);
+        }
     }
 
     /// Turns to `faces` by himself.
@@ -263,22 +287,34 @@ impl Man {
         (if open { self.at + aside } else { self.at }, ahead * -1.0)
     }
 
+    /// Whether he is in the tunnel, or at its mouth, and is seen from behind.
+    pub fn in_tunnel(&self) -> bool {
+        self.place == Place::Den && self.at.y > MOUTH
+    }
+
     /// His den is seen from its walls, as a room in a play is, since he knows it and it is
-    /// too small to walk behind him in: from the tunnel's side, or into the tunnel.
+    /// too small to walk behind him in: from the mouth of his tunnel at first, and the eye goes
+    /// round the walls as the view is turned, so all of it can be seen. In the tunnel it is
+    /// behind him.
     fn room(&self, tuning: &Tuning) -> Camera3 {
-        // The mouse leans the view a little.
-        let lean = wrapped(self.yaw - north(0.0, 1.0).angle()).clamp(-0.5, 0.5) * 0.6;
-        let (from, at) = if self.at.y > -1.35 {
+        let (from, at) = if self.in_tunnel() {
+            // The mouse leans the view a little.
+            let lean = wrapped(self.yaw - SOUTH).clamp(-0.5, 0.5) * 0.6;
             let y = (self.at.y - 2.6).max(-4.2);
-            (vec3(0.45, y, 1.75), vec3(0.0, y + 4.0, 0.95))
+            let (sin, cos) = trig::sin_cos(lean);
+            (vec3(0.45, y, 1.75), vec3(0.45 - 0.45 * cos - 4.0 * sin, y - 0.45 * sin + 4.0 * cos, 0.95))
         } else {
-            let x = self.at.x;
-            (vec3(x * 0.12, -0.32, 1.85), vec3(x * 0.42, -5.0, 1.12))
+            // A little of it leans the view, and more of it goes round.
+            let off = wrapped(self.yaw - NORTH);
+            let turned = if off.abs() < LEANS { off * 0.6 } else { (0.6 * LEANS + (off.abs() - LEANS) * (PI - 0.6 * LEANS) / (PI - LEANS)).copysign(off) };
+            let way = Vec2::from_angle(NORTH + turned);
+            let aside = way.perpendicular();
+            let his = aside * (self.at - MIDDLE).dot(aside);
+            let from = MIDDLE - vec2(way.x * ROUND.x, way.y * ROUND.y) + his * 0.12;
+            (from.at_height(1.85), (MIDDLE + way * 2.05 + his * 0.42).at_height(1.12))
         };
-        let way = at - from;
-        let (sin, cos) = trig::sin_cos(lean);
-        let turned = vec3(way.x * cos - way.y * sin, way.x * sin + way.y * cos, way.z - self.pitch.clamp(-0.3, 0.3) * 2.0 + 0.12);
-        Camera3::look(from * M, (from + turned) * M).angle(tuning.view_angle + 0.05).near(0.05 * M)
+        let at = at + vec3(0.0, 0.0, 0.12 - self.pitch.clamp(-0.3, 0.3) * 2.0);
+        Camera3::look(from * M, at * M).angle(tuning.view_angle + 0.05).near(0.05 * M)
     }
 
     pub fn camera(&self, tuning: &Tuning) -> Camera3 {

@@ -86,11 +86,26 @@ pub fn draw(d: &mut DrawList, world: &World, _mood: Mood) {
         let at = vec3(2.65 + (hash(k * 5 + 2) - 0.5) * 0.9, -5.6 + (hash(k * 5 + 3) - 0.4) * 0.8, 2.5 * (1.0 - fell));
         d.block(at * M, vec3(0.008, 0.008, 0.16) * M, Color::rgb(120, 160, 176)).no_shadow();
     }
-    // An oil lamp hangs by the mouth of the tunnel, and one is where he digs.
-    d.lamp(vec3(-1.5, -0.7, 1.7) * M, 3.4 * M, Color::rgb(236, 164, 88)).strength(1.5);
+    mouth(d, world);
     if dug > 1 {
         d.lamp(vec3(0.3, dug as f32 - 1.2, 0.5) * M, 3.0 * M, Color::rgb(236, 172, 96)).strength(2.0);
     }
+}
+
+/// The mouth of his tunnel, behind the eye most of the time: an oil lamp hangs on its post, and
+/// another burns inside, so its light lies on the floor of the room, and comes and goes a little.
+fn mouth(d: &mut DrawList, world: &World) {
+    let warm = Color::rgb(244, 160, 76);
+    let time = (world.tick % 36_000) as f32 * DT;
+    let burns = 1.0 + 0.09 * trig::sin(time * 7.3) * trig::sin(time * 2.9);
+    let at = vec3(-1.28, -0.34, 1.62);
+    d.block((at + vec3(0.0, 0.0, 0.2)) * M, vec3(0.02, 0.02, 0.2) * M, Color::rgb(60, 52, 42)).no_shadow();
+    d.block((at + vec3(0.0, 0.0, 0.1)) * M, vec3(0.15, 0.15, 0.035) * M, Color::rgb(52, 46, 38)).no_shadow();
+    d.block(at * M, vec3(0.1, 0.1, 0.16) * M, Color::rgb(255, 206, 122)).shine(1.0).no_shadow();
+    d.block((at - vec3(0.0, 0.0, 0.1)) * M, vec3(0.15, 0.15, 0.04) * M, Color::rgb(52, 46, 38)).no_shadow();
+    d.lamp((at + vec3(0.1, -0.3, 0.0)) * M, 3.6 * M, warm).strength(2.0 * burns);
+    // Inside, by the wall, where he does not walk through it.
+    d.lamp(vec3(0.0, 0.35, 1.35) * M, 4.2 * M, warm).strength(2.7 * burns);
 }
 
 /// What he has: in his hand on its way to his mouth. A cigarette and a worm stay there when

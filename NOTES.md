@@ -20,4 +20,6 @@ v0.3, dated today, and commits nothing. -->
 - A bench at home for claws, gloves, braces, soles, a vest and a lens.
 - When things go badly, somebody comes and offers to buy a part of you.
 - The angrier you are, the less you feel. It waits for you.
+- The game explains itself as you go: one line for each thing, the first time it matters. "Explain it all again" in the menu brings the lines back.
+- The view of your den turns all the way round, and lamps burn at the mouth of your tunnel.
 - When you fall, one of three things stays for the next man.

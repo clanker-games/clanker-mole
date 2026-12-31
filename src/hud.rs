@@ -157,18 +157,20 @@ fn hours(d: &mut DrawList, world: &World, spends: i32) {
         1..=11 => format!("{clock} AM"),
         _ => format!("{} PM", clock - 12),
     };
-    let wide = 128.0;
+    let wide = 178.0;
     let x = W - wide - 10.0;
+    let scrap = format!("{} scrap", world.run.scrap);
     d.round_rect(Rect::new(x - 6.0, 8.0, wide + 8.0, 36.0), 3.0, BACK);
     SAID.print(d, vec2(x, 13.0), &night, INK, "hud");
     SAID.print(d, vec2(x + wide - 4.0 - SAID.wide(&clock), 13.0), &clock, AMBER, "hud");
+    SMALL.print(d, vec2(x + (wide - 4.0 - SMALL.wide(&scrap)) / 2.0 + 4.0, 13.5), &scrap, DIM, "hud");
     for k in 0..r.hours {
-        let at = Rect::new(x + k as f32 * 21.0, 28.0, 16.0, 10.0);
+        let at = Rect::new(x + k as f32 * 29.6, 28.0, 24.0, 10.0);
         let lit = k < left;
         let goes = lit && k >= left - spends;
         let color = if goes { faded(WORSE, if (world.tick / 14).is_multiple_of(2) { 1.0 } else { 0.5 }) } else if lit { AMBER } else { Color::rgb(44, 44, 38) };
         d.round_rect(at, 3.0, Color::rgb(24, 25, 22));
-        d.round_rect(Rect::new(at.x + 2.5, at.y + 2.0, 11.0, 6.0), 2.5, color);
+        d.round_rect(Rect::new(at.x + 2.5, at.y + 2.0, 19.0, 6.0), 2.5, color);
     }
 }
 
@@ -228,7 +230,7 @@ fn board(d: &mut DrawList, world: &World, board: &Board) {
     if world.swims() {
         whys.insert(0, words::SWIMS.into());
     }
-    let hint = "Hold {use} to choose";
+    let hint = if board.buttons.len() > 1 { "Up or down to pick, hold {use} to choose" } else { "Hold {use} to choose" };
     let all_with = all + whys.len() as f32 * SMALL.pitch + 20.0;
     let low = if small { 52.0 } else { 20.0 };
     let mut y = ((H - all_with) / 2.0).max(low).min((H - all_with - 4.0).max(6.0));
@@ -354,6 +356,14 @@ fn card(d: &mut DrawList, world: &World, card: Card) {
         let night = format!("After night {}", world.run.night);
         middle(d, &SMALL, 34.0, &night, DIM, "hud");
     }
+    if typed
+        && let Card::End { end } = card
+        && let Some(hint) = world.end_hint(end)
+    {
+        for (k, line) in SAID.wrap(hint, 420.0).iter().enumerate() {
+            middle(d, &SAID, H - 62.0 + k as f32 * SAID.pitch, line, AMBER, "hud");
+        }
+    }
     if typed && world.tick / 30 % 3 < 2 {
         middle(d, &SMALL, H - 18.0, "{use} Go on", DIM, "hud");
     }
@@ -387,21 +397,24 @@ fn mark(d: &mut DrawList, world: &World, at: Vec3) {
         let side = ahead.perpendicular().dot(at.ground() * M - camera.from.ground());
         vec2(if side > 0.0 { W } else { 0.0 }, 120.0)
     });
-    let to = vec2(to.x.clamp(20.0, W - 20.0), to.y.clamp(56.0, H - 90.0));
+    // Under a line that he is told, not behind it.
+    let top = if world.lesson().is_some() && to.x < 260.0 { 140.0 } else { 56.0 };
+    let to = vec2(to.x.clamp(20.0, W - 20.0), to.y.clamp(top, H - 90.0));
     let bob = trig::sin((world.tick % 90) as f32 / 90.0 * std::f32::consts::TAU) * 2.0;
     let at = to + vec2(0.0, bob);
     d.triangle(at + vec2(-7.0, -11.0), at + vec2(7.0, -11.0), at + vec2(0.0, 1.5), Color::rgba(8, 10, 9, 200));
     d.triangle(at + vec2(-5.0, -10.0), at + vec2(5.0, -10.0), at, AMBER);
 }
 
-/// What there is to do, in the corner.
-fn task(d: &mut DrawList, words: &str) {
+/// What there is to do, in the corner. Gives how far down it goes.
+fn task(d: &mut DrawList, words: &str) -> f32 {
     let lines = SAID.wrap(words, 250.0);
     let wide = lines.iter().map(|line| SAID.wide(line)).fold(0.0, f32::max);
     d.round_rect(Rect::new(8.0, 8.0, wide + 13.0, lines.len() as f32 * SAID.pitch + 9.0), 3.0, BACK);
     for (k, line) in lines.iter().enumerate() {
         SAID.print(d, vec2(14.0, 14.0 + k as f32 * SAID.pitch), line, INK, "hud");
     }
+    lines.len() as f32 * SAID.pitch + 17.0
 }
 
 /// What the button does here, and how far it is.
@@ -418,10 +431,63 @@ fn prompt(d: &mut DrawList, text: &str, share: f32) {
 /// Where to go now.
 fn goal(d: &mut DrawList, world: &World) {
     let Some((at, words)) = world.goal() else { return };
-    if world.man.at.distance(at) > 1.6 || world.man.place == Place::Den {
+    if let Some(at) = at
+        && (world.man.at.distance(at) > 1.6 || world.man.place == Place::Den)
+    {
         mark(d, world, at.at_height(world.man.place.floor(at) + 2.25));
     }
-    task(d, words);
+    task(d, &words);
+}
+
+/// What he is told once, under what there is to do: `y` is where that ends.
+fn lesson(d: &mut DrawList, words: &str, y: f32) {
+    let lines = SAID.wrap(words, 212.0);
+    let wide = lines.iter().map(|line| SAID.wide(line)).fold(0.0, f32::max);
+    let high = lines.len() as f32 * SAID.pitch + 11.0;
+    d.round_rect(Rect::new(8.0, y, wide + 22.0, high), 3.0, BACK);
+    d.rect(Rect::new(8.0, y + 2.0, 3.0, high - 4.0), AMBER);
+    for (k, line) in lines.iter().enumerate() {
+        SAID.print(d, vec2(19.0, y + 7.0 + k as f32 * SAID.pitch), line, INK, "hud");
+    }
+}
+
+/// The names of what he has never used, each over its thing, or at the edge of the picture on
+/// its side. None lies on another, or on what is in `taken`.
+fn tags(d: &mut DrawList, world: &World, mut taken: Vec<Rect>) {
+    let camera = world.camera();
+    let ahead = (camera.at - camera.from) * (1.0 / (camera.at - camera.from).length());
+    let aside = ahead.ground().perpendicular().normalized();
+    for tag in world.tags() {
+        let to = tag.at * M - camera.from;
+        let (far, side) = (to.dot(ahead), to.ground().dot(aside));
+        let behind = far < 0.0 && side.abs() < 1.2 * M;
+        let name = if behind { format!("Behind you: {}{}", tag.name[..1].to_lowercase(), &tag.name[1..]) } else { tag.name.to_string() };
+        let wide = SAID.wide(&name) + 12.0;
+        let on = camera.project(tag.at * M, CANVAS_SIZE).filter(|at| far > 0.5 * M && (wide / 2.0..W - wide / 2.0).contains(&at.x) && (40.0..H - 24.0).contains(&at.y));
+        // Where its arrow's tip is, and the way the arrow points.
+        let (tip, way) = match on {
+            Some(at) => (at, vec2(0.0, 1.0)),
+            None if behind => (vec2(W / 2.0, H - 5.0), vec2(0.0, 1.0)),
+            None => (vec2(if side > 0.0 { W - 5.0 } else { 5.0 }, 236.0), vec2(side.signum(), 0.0)),
+        };
+        // The words are behind the arrow.
+        let mut on = if way.x == 0.0 { Rect::new(tip.x - wide / 2.0, tip.y - 24.0, wide, 17.0) } else { Rect::new(tip.x - way.x * 7.0 - if way.x > 0.0 { wide } else { 0.0 }, tip.y - 8.5, wide, 17.0) };
+        let lies = |on: Rect, taken: &[Rect]| taken.iter().any(|other| on.x < other.right() && other.x < on.right() && on.y < other.bottom() && other.y < on.bottom());
+        let mut tries = 0;
+        while lies(on, &taken) && tries < 5 {
+            on.y -= 6.0;
+            tries += 1;
+        }
+        if lies(on, &taken) || on.y < 40.0 {
+            continue;
+        }
+        taken.push(Rect::new(on.x, on.y, on.w, on.h + 7.0));
+        d.round_rect(on, 3.0, BACK);
+        SAID.print(d, vec2(on.x + 6.0, on.y + 5.0), name, AMBER, "hud");
+        let from = if way.x == 0.0 { vec2(tip.x, on.bottom()) } else { vec2(tip.x - way.x * 7.0, on.y + 8.5) };
+        let across = way.perpendicular() * 5.0;
+        d.triangle(from + across, from - across, from + way * 6.0, AMBER);
+    }
 }
 
 impl World {
@@ -534,7 +600,7 @@ pub fn draw(d: &mut DrawList, world: &World) {
             }
             match at {
                 Some(line) => prompt(d, words::LIFTS[line], 0.0),
-                None => middle(d, &SMALL, H - 16.0, "WASD or the left stick to walk, {hurry} to hurry", DIM, "hud"),
+                None => middle(d, &SMALL, H - 16.0, "WASD or the left stick to walk, the mouse or the right stick to look round", INK, "hud"),
             }
         }
         Scene::Call { .. } | Scene::Hut | Scene::Caught => middle(d, &SMALL, H - 16.0, "{use} Go on", DIM, "hud"),
@@ -548,19 +614,40 @@ pub fn draw(d: &mut DrawList, world: &World) {
         Scene::Missed { .. } | Scene::Tape { .. } => {
             saying(d, "", world.caption().unwrap_or(""), 330.0);
         }
+        Scene::Tunnel => {
+            // Its name stands over it while the eye rests on it.
+            let at = vec3(0.0, 0.0, 1.75);
+            if (1.0..crate::teach::SEEN - 1.1).contains(&world.since) {
+                mark(d, world, at);
+            }
+            saying(d, "Radio", words::RADIO_TUNNEL, 286.0);
+            middle(d, &SMALL, H - 16.0, "{use} Go on", DIM, "hud");
+        }
         Scene::Free => {
             goal(d, world);
+            // The gauge, the hours, what there is to do and what is said.
+            let mut taken = vec![Rect::new(0.0, H - 66.0, 210.0, 66.0), Rect::new(W - 210.0, 0.0, 210.0, 48.0), Rect::new(0.0, 0.0, 275.0, 42.0)];
+            if world.lesson().is_some() {
+                taken.push(Rect::new(0.0, 0.0, 250.0, 126.0));
+            }
+            if !world.sayings.is_empty() {
+                taken.push(Rect::new(90.0, 236.0, 460.0, 52.0));
+            }
             if let Some((_, line)) = world.spot() {
                 let hand = &SAID;
                 let lines = hand.wrap(&line, 330.0);
                 let wide = lines.iter().map(|line| hand.wide(line)).fold(0.0, f32::max);
                 let high = lines.len() as f32 * 13.0 + 9.0;
                 let x = (W - wide) / 2.0 + 70.0;
-                d.round_rect(Rect::new(x - 9.0, H - 14.0 - high, wide + 18.0, high), 3.0, BACK);
+                let on = Rect::new(x - 9.0, H - 14.0 - high, wide + 18.0, high);
+                // With room for the arrow of what is behind him.
+                taken.push(Rect::new(on.x, on.y - 11.0, on.w, on.h + 11.0));
+                d.round_rect(on, 3.0, BACK);
                 for (k, text) in lines.iter().enumerate() {
                     hand.print(d, vec2(x, H - 7.0 - high + k as f32 * 13.0), text, INK, "hud");
                 }
             }
+            tags(d, world, taken);
         }
         Scene::After { blows, slipped, .. } => {
             let (_, said) = world.pressed();
@@ -605,6 +692,10 @@ pub fn draw(d: &mut DrawList, world: &World) {
         Scene::Passes(Passes::Among) => saying(d, "", "Cards, their gin and their jokes. You laugh when they do.", 282.0),
         Scene::Passes(Passes::Home) => saying(d, "", "The stove ticks. For a while nobody wants anything from you.", 282.0),
         _ => {}
+    }
+    if let Some(now) = world.lesson() {
+        let y = if world.scene == Scene::Free { world.goal().map_or(8.0, |(_, words)| SAID.wrap(&words, 250.0).len() as f32 * SAID.pitch + 21.0) } else { 8.0 };
+        lesson(d, words::how(now.how).1, y);
     }
     if let Some(line) = world.sayings.first()
         && !matches!(world.scene, Scene::Case | Scene::After { .. } | Scene::Watch | Scene::Fight | Scene::Passes(_))

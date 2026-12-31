@@ -21,6 +21,7 @@ pub mod night;
 pub mod place;
 pub mod rules;
 pub mod street;
+pub mod teach;
 pub mod words;
 
 use brawl::Brawl;
@@ -29,6 +30,7 @@ use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man};
 use night::{Came, Kept, Passes, Saying, Scene};
 use place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, M, Place, RUNGS, north};
+use teach::{Lesson, Teach};
 use rules::{Bar, Case, Choice, Rules, Run, Slot, Upgrade, Vice};
 
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
@@ -38,6 +40,7 @@ pub const HURRY: Act = Act::of(World::ACTIONS, "hurry");
 pub const SWIPE: Act = Act::of(World::ACTIONS, "swipe");
 pub const BLOCK: Act = Act::of(World::ACTIONS, "block");
 pub const SHOVE: Act = Act::of(World::ACTIONS, "shove");
+pub const TEACH: Act = Act::of(World::ACTIONS, "teach");
 
 /// The numbers a person tunes while watching. `tuning.toml` is the only place the
 /// values live, and says what each does.
@@ -54,6 +57,7 @@ pub struct Tuning {
     pub begin: Begin,
     pub bars: Bars,
     pub costs: Costs,
+    pub teach: Teach,
     pub rules: Rules,
     pub cases: Vec<Case>,
     pub brutal: Choice,
@@ -172,6 +176,8 @@ pub struct World {
     pub was_turned: Vec<Bar>,
     pub offers: Vec<Upgrade>,
     pub sayings: Vec<Saying>,
+    /// What he is told of how things work, once.
+    pub lessons: Vec<Lesson>,
     /// Which of the two calls he has heard, and how many are dug out at the gate.
     pub heard: [bool; 2],
     pub hauled: f32,
@@ -352,6 +358,7 @@ impl Game for World {
         Action::new("swipe", "Swipe").key(Bind::MouseLeft).pad(Bind::PadRT),
         Action::new("block", "Block").key(Bind::MouseRight).pad(Bind::PadLT),
         Action::new("shove", "Shove").key(Bind::Q).pad(Bind::PadRB),
+        Action::new("teach", "Explain it all again").menu(),
     ];
 
     /// Every file in `assets/`, by its path from that folder. A test fails on a
@@ -400,6 +407,7 @@ impl Game for World {
             was_turned: Vec::new(),
             offers: Vec::new(),
             sayings: Vec::new(),
+            lessons: Vec::new(),
             heard: [false; 2],
             hauled: 0.0,
             evening: false,
@@ -429,6 +437,7 @@ impl Game for World {
         } else {
             self.scene_steps(input, events);
         }
+        self.teaches(&input.newly_pressed(&self.prev));
         self.man_steps(events);
         if self.man.place == Place::Street || self.on_tube() || self.scene == Scene::Caught {
             self.street_steps();

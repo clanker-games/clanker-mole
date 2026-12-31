@@ -190,6 +190,75 @@ fn main() {
         }
         return;
     }
+    // `round:1` looks round the den, as the mouse turns the view, and into the tunnel.
+    if told("round:").is_some() {
+        world.case_on = false;
+        world.run.dug = number("dug:", 0.0);
+        for k in 0..9 {
+            let at = if k == 8 { vec2(0.0, -0.9) } else { vec2(0.6, -3.0) };
+            world.man.put(mole::place::Place::Den, at, 0.0);
+            world.enters(mole::night::Scene::Free);
+            if k < 8 {
+                world.man.yaw += k as f32 * std::f32::consts::FRAC_PI_4;
+            }
+            for _ in 0..90 {
+                world.step(&Input::NONE, &mut Vec::new());
+            }
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{k}.png", args[2]));
+        }
+        return;
+    }
+    // `taught:1` looks at each thing that a newcomer is told, and at the ends of a run.
+    if told("taught:").is_some() {
+        use mole::night::{Card, Scene};
+        use mole::place::Place;
+        use mole::rules::End;
+        let fresh = world.clone();
+        let mut shoots = |mut world: World, name: &str, steps: i32| {
+            for _ in 0..steps {
+                world.step(&Input::NONE, &mut Vec::new());
+            }
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{name}.png", args[2]));
+        };
+        for (k, name) in ["wrath", "tired", "crippled", "despair", "watch", "gauge", "quiet", "phones"].into_iter().enumerate() {
+            let mut world = fresh.clone();
+            world.case_on = false;
+            world.learns("tunnel");
+            world.enters(Scene::Free);
+            match k {
+                0 => {
+                    (world.run.wrath, world.run.anger, world.run.hours) = (1, 24, 0);
+                    world.enters(Scene::Sorry);
+                }
+                1 => {
+                    (world.run.exhausted, world.run.fatigue, world.run.hours) = (true, 24, 4);
+                    world.enters(Scene::Tired);
+                }
+                2 => (world.run.crippled, world.run.wounds) = (true, 24),
+                3 => (world.run.despair, world.run.gloom) = (true, 24),
+                4 => {
+                    let choice = world.tuning.cases[0].choices[0].clone();
+                    world.run.pending = vec![mole::rules::Later { case: "boy".into(), id: choice.id, night: 0, bad: 0.5, badly: choice.badly, well: choice.well, seen: None }];
+                }
+                7 => world.begins_phones(),
+                _ => {
+                    world.man.put(Place::Street, vec2(-3.2, 1.0), -1.6);
+                    world.learns("look");
+                    (world.run.anger, world.run.sus) = if k == 5 { (22, 0) } else { (10, 8) };
+                }
+            }
+            if k == 7 {
+                world.kept.opened = false;
+            }
+            shoots(world, name, 150);
+        }
+        for end in [End::Found, End::Wrath, End::Despair, End::Dead, End::Stands] {
+            let mut world = fresh.clone();
+            world.cards(Card::End { end });
+            shoots(world, &format!("{end:?}"), 400);
+        }
+        return;
+    }
     // `went:1` looks at what each of the two calls leaves in the street.
     if told("went:").is_some() {
         for went in 0..2 {

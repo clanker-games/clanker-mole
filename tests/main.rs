@@ -7,5 +7,6 @@ mod places;
 mod player;
 mod plays;
 mod rules;
+mod teach;
 mod walks;
 mod world;

@@ -11,6 +11,7 @@ use crate::man::{Doing, wrapped};
 use crate::place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, Place, north};
 use crate::flesh::BENCH;
 use crate::rules::{Bar, Blows, End, Gear, Later, Run, Shown, Slot, Upgrade, Vice, Why};
+use crate::teach::Teach;
 use crate::{Bars, BLOCK, Costs, Event, SHOVE, SWIPE, USE, World, den, street, words};
 
 /// What stays when he falls, and what a save keeps beside the run.
@@ -102,6 +103,8 @@ pub enum Scene {
     /// He goes where he likes.
     Free,
     Case,
+    /// The eye goes round to his tunnel, the first time.
+    Tunnel,
     /// The crate by his desk, and which of the four he has tonight.
     Crate,
     /// What he did, and whether someone comes for him over it.
@@ -407,14 +410,14 @@ impl World {
     }
 
     /// Where to go now, over the picture, with what to say of it.
-    pub fn goal(&self) -> Option<(Vec2, &'static str)> {
+    pub fn goal(&self) -> Option<(Option<Vec2>, String)> {
         let home = |at: Vec2| if self.man.place == Place::Den { at } else { HATCH };
         match self.scene {
             Scene::Free => match self.case() {
-                Some(case) if case.place == self.man.place => Some((case.spot, case.job)),
-                Some(case) => Some((if case.place == Place::Den { HATCH } else { LADDER }, case.job)),
-                None if self.run.hours <= 0 => Some((home(BED), "The night is over. Sleep.")),
-                None => None,
+                Some(case) if case.place == self.man.place => Some((Some(case.spot), case.job.into())),
+                Some(case) => Some((Some(if case.place == Place::Den { HATCH } else { LADDER }), case.job.into())),
+                None if self.run.hours <= 0 => Some((Some(home(BED)), "The night is over. Sleep.".into())),
+                None => self.next(),
             },
             _ => None,
         }
@@ -432,6 +435,9 @@ impl World {
     }
 
     fn begins_run(&mut self) {
+        if self.tuning.teach == Teach::Always {
+            self.forgets();
+        }
         self.run = Run::new(&self.tuning.rules, &self.kept.ups);
         self.shown = self.bars();
         self.wondered = 0;
@@ -461,6 +467,7 @@ impl World {
         self.folk = self.about();
         self.case_on = false;
         self.sayings.clear();
+        self.lessons.clear();
         let r = &self.tuning.rules;
         // On its last night there is nothing left to choose.
         if self.run.wrath > 0 && self.run.wrath_left(r) > 1 {
@@ -626,6 +633,12 @@ impl World {
                 None => {}
             },
             Scene::Free => self.free_steps(input, &pressed, events),
+            Scene::Tunnel => {
+                if self.since < DT * 1.5 {
+                    events.push(Event::Radio);
+                }
+                self.tunnel_steps(on);
+            }
             Scene::Case => {
                 if let Some(which) = self.board_steps(input, &pressed, events) {
                     self.chooses(which, events);
@@ -748,6 +761,9 @@ impl World {
             }
             Card::Paper { .. } => self.begins_night(),
             Card::End { end } => {
+                if let Some((what, _)) = words::end_hint(end) {
+                    self.learns(what);
+                }
                 self.kept.falls += 1;
                 self.offers(end);
                 self.enters(Scene::Pick);
@@ -848,6 +864,7 @@ impl World {
             events.push(Event::Dead);
             return;
         }
+        self.uses(spot);
         let r = self.tuning.rules.clone();
         match spot {
             Spot::Case => {
