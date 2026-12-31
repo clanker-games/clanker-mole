@@ -95,6 +95,11 @@ fn pieces(text: &str) -> impl Iterator<Item = (&str, bool)> {
 }
 
 impl Hand {
+    /// The face at another size, its capitals in the middle of a line as high as `size`.
+    pub const fn sized(size: f32) -> Hand {
+        hand(&courier::FACE, size, size / 2.0, size)
+    }
+
     fn words(&self, words: &str) -> f32 {
         let bytes = words.as_bytes();
         let units: i32 = bytes.iter().map(|&letter| self.face.step(letter)).sum();

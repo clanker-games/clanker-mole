@@ -21,6 +21,7 @@ It answers one question: does the player hesitate before pressing the button? Tw
 - Eleven things that can stay for the next man, one of three after each run, three at most.
 
 - What a newcomer is told: one line for each thing, the first time it matters, and never again unless he asks. The names of the things in his den stay over them until he has used each. The first time he comes home with hours left, the eye goes round to his tunnel, whose lamps light the floor of the den from then on, and the view of the den can be turned all the way round.
+- The menu Esc opens, a screen in his den, as the owner picked it from two pictures on 2026-12-31. Beside it are the night, which man this is and the hours left; before he has his gauge, only which man. No bar, and nothing of suspicion.
 
 ## What it leaves out
 

@@ -27,3 +27,4 @@ v0.3, dated today, and commits nothing. -->
 - The picture is as sharp as your window.
 - Gloom takes some of the color, and never all of it.
 - A cigarette, a bottle, a mug and worms all reach his mouth.
+- The menu is one of the screens in your den. Notes taped beside it say the night, the hours left and which man you are.

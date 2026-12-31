@@ -16,6 +16,7 @@ pub mod folk;
 pub mod hud;
 pub mod letters;
 pub mod man;
+pub mod menu;
 pub mod moves;
 pub mod night;
 pub mod place;
@@ -347,6 +348,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "mole";
     const TITLE: &'static str = "Mole";
+    const MENU: MenuLook = menu::LOOK;
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
     const WINDOW_DRAW_MAX: (u32, u32) = (1920, 1080);
     const GPU_SCENE: bool = true;
@@ -462,6 +464,10 @@ impl Game for World {
             draw::world(d, self);
         }
         hud::draw(d, self);
+    }
+
+    fn draw_menu(&self, _seat: u32, menu: &MenuView, d: &mut DrawList) {
+        menu::draw(self, menu, d);
     }
 
     fn sound(event: &Event) -> Option<&'static str> {
