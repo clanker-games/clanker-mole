@@ -452,6 +452,16 @@ pub fn bar(bar: Bar) -> (&'static str, &'static str) {
     }
 }
 
+/// How he feels it outside, where he can't read the bar, that it is nearly full.
+pub fn nearly(bar: Bar) -> &'static str {
+    match bar {
+        Bar::Anger => "Your jaw is tight. Your anger is nearly full.",
+        Bar::Wounds => "You're bleeding again. Your wounds are nearly full.",
+        Bar::Fatigue => "Your legs drag. Your fatigue is nearly full.",
+        Bar::Gloom => "Every lamp looks dull. Your gloom is nearly full.",
+    }
+}
+
 /// What a bar has turned into, for as long as it lasts.
 pub fn turned(bar: Bar) -> (&'static str, &'static str) {
     match bar {
@@ -523,7 +533,7 @@ pub const MORNING: [&str; 3] = ["Nobody saw.", "In the morning the Works thanks 
 /// What it thanks him for, by which call he took.
 pub const THANKS: [&str; 2] = ["for coming.", "for trying to catch Edda."];
 
-pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, the gauge clicks when one is nearly full.";
+pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, you feel it when one is nearly full.";
 pub const RADIO_FIRST: [&str; 2] = ["You're doing well. Just a little more.", "Stay hidden. They look for their spy among the kind ones."];
 pub const RADIO_HARSH: &str = "Don't tell me who it was. Tell me what was in the room.";
 pub const RADIO_BACK: &str = "How many nights did it last? Did you still take orders?";

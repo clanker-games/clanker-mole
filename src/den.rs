@@ -5,6 +5,7 @@ use engine::prelude::*;
 use crate::World;
 use crate::draw::{Mood, hash, stand};
 use crate::night::{CRATE, Passes, STOOL, Scene};
+use crate::man::LIPS;
 use crate::rules::Vice;
 use crate::place::M;
 
@@ -107,18 +108,24 @@ fn holds(d: &mut DrawList, world: &World, vice: Vice) {
     let turn = Turn3::about_z(man.faces);
     let head = joints.bones(&build)[2];
     let size = |x: f32, y: f32, z: f32| vec3(x, y, z) * M;
-    let mouth = head.at + head.turn.apply(MOUTH * M);
-    let placed = man.time > 1.6;
+    let lips = head.at + head.turn.apply(LIPS * M);
+    let soft = |x: f32| { let x = x.clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) };
+    // How far it has come from his hand to his lips, and what goes down again with the hand.
+    let up = soft((man.time - 0.75) / 0.6);
+    let there = up * (1.0 - soft((man.time - 1.9) / 0.45));
+    // It goes by the hand for most of the way, and is laid to his lips at the end of it.
+    let laid = |share: f32| share.powi(5);
     match vice {
         Vice::Smoke => {
-            let (at, turn) = if placed { (mouth, head.turn) } else { (hand, turn) };
-            let along = |far: f32| at + turn.apply(size(far, 0.0, -0.12 * far));
-            let aim = turn * Turn3::about(vec3(0.0, 1.0, 0.0), 0.12);
-            d.block(along(0.065), size(0.13, 0.024, 0.024), Color::rgb(232, 226, 206)).orient(aim);
-            let tip = along(0.14);
-            let draws = placed && man.time < 2.3;
-            d.block(tip, size(0.03, 0.032, 0.032), if draws { Color::rgb(255, 170, 70) } else { Color::rgb(250, 104, 40) }).orient(aim);
-            d.lamp(tip + turn.apply(size(0.04, 0.02, 0.0)), 1.0 * M, Color::rgb(255, 140, 64)).strength(if draws { 3.6 } else { 1.8 });
+            // It sticks out at the side of his mouth, clear of the snout.
+            let at = hand + (lips - hand) * laid(up);
+            let aim = head.turn * Turn3::about_z(0.38) * Turn3::about(vec3(0.0, 1.0, 0.0), 0.34);
+            let along = |far: f32| at + aim.apply(size(far, 0.0, 0.0));
+            d.block(along(0.045), size(0.105, 0.017, 0.017), Color::rgb(232, 226, 206)).orient(aim);
+            let tip = along(0.105);
+            let draws = up >= 1.0 && man.time < 2.3;
+            d.block(tip, size(0.02, 0.021, 0.021), if draws { Color::rgb(255, 170, 70) } else { Color::rgb(250, 104, 40) }).orient(aim);
+            d.lamp(tip + aim.apply(size(0.04, 0.02, 0.0)), 1.0 * M, Color::rgb(255, 140, 64)).strength(if draws { 3.6 } else { 1.8 });
             for k in 0..11 {
                 let age = (man.time * 0.45 + k as f32 / 11.0).fract();
                 let up = vec3(0.05 * trig::sin(age * 8.0 + man.time), 0.0, 0.03 + 0.62 * age) * M;
@@ -127,9 +134,9 @@ fn holds(d: &mut DrawList, world: &World, vice: Vice) {
             }
         }
         Vice::Drink => {
-            // Its bottom goes up as he drinks.
-            let tips = ((man.time - 0.95) / 0.4).clamp(0.0, 1.0) * (1.0 - ((man.time - 1.9) / 0.4).clamp(0.0, 1.0));
-            let turn = turn * Turn3::about(vec3(0.0, 1.0, 0.0), -1.9 * tips);
+            // Its neck goes to his lips from the side, and its bottom goes up as he drinks.
+            let turn = turn * Turn3::about(vec3(0.443, -0.896, 0.0), 1.86 * there);
+            let hand = hand + (lips - turn.apply(size(0.0, 0.0, 0.225)) - hand) * laid(there);
             let glass = Color::rgb(66, 124, 74);
             let part = |d: &mut DrawList, up: f32, size: Vec3, color: Color| {
                 d.block(hand + turn.apply(vec3(0.0, 0.0, up) * M), size, color).orient(turn);
@@ -140,8 +147,9 @@ fn holds(d: &mut DrawList, world: &World, vice: Vice) {
             part(d, 0.215, size(0.044, 0.044, 0.025), Color::rgb(196, 160, 84));
         }
         Vice::Coffee => {
-            let tips = ((man.time - 1.0) / 0.4).clamp(0.0, 1.0) * (1.0 - ((man.time - 1.9) / 0.4).clamp(0.0, 1.0));
-            let turn = turn * Turn3::about(vec3(0.0, 1.0, 0.0), -0.7 * tips);
+            // The rim goes to his lips from the side, and he tips it.
+            let turn = turn * Turn3::about(vec3(0.47, -0.883, 0.0), 0.75 * there);
+            let hand = hand + (lips - turn.apply(size(-0.042, -0.022, 0.105)) - hand) * laid(there);
             let part = |d: &mut DrawList, at: Vec3, size: Vec3, color: Color| {
                 d.block(hand + turn.apply(at * M), size, color).orient(turn);
             };
@@ -154,14 +162,15 @@ fn holds(d: &mut DrawList, world: &World, vice: Vice) {
             }
         }
         Vice::Worms => {
-            let at = if placed { mouth } else { hand };
+            let at = hand + (lips - hand) * laid(up);
+            let placed = man.time > 1.6;
             // They hang and wriggle, and go in one after another.
             for k in 0..4 {
                 let gone = if placed { ((man.time - 1.9 - 0.35 * k as f32) / 0.5).clamp(0.0, 1.0) } else { 0.0 };
                 if gone >= 1.0 {
                     continue;
                 }
-                let mut from = at + turn.apply(size(0.024 * k as f32 - 0.02, 0.034 * k as f32 - 0.05, 0.0));
+                let mut from = at + turn.apply(size(0.012 * k as f32 - 0.03, 0.011 * k as f32 - 0.012, 0.0));
                 for piece in 0..5 {
                     let wave = trig::sin((world.tick % 600) as f32 * 0.21 + k as f32 * 2.0 + piece as f32 * 1.1) * 0.016;
                     let long = 0.034 * (1.0 - gone);
@@ -172,6 +181,3 @@ fn holds(d: &mut DrawList, world: &World, vice: Vice) {
         }
     }
 }
-
-/// His mouth, from the middle of his head: ahead, to his right and up, in meters.
-const MOUTH: Vec3 = vec3(0.15, 0.035, -0.045);

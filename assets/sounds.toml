@@ -1,29 +1,32 @@
-# What the street, the den and the gauge sound like. No tune: rain, tubes and far machines.
+# What the street, the den and the gauge sound like: rain, tubes and far machines. The street's
+# music is `music_street.wav`, which `python scripts/music.py` writes.
 # `cargo sim sound --page` writes a page to hear each one on.
 
 # ---- what lasts
 
+# Rain on roofs and cobbles from a little way off: dull and even, and long before it comes
+# round, so nothing in it is heard to repeat. How loud is `rain` in tuning.toml.
 [rain]
-loop = 4.0
-blend = 0.5
+loop = 8.0
+blend = 1.0
 energy = -20
 [[rain.layer]]
 kind = "noise"
-filter = "band"
-hz = 1900
-q = 0.5
-attack = 0.01
-hold = 4.6
+filter = "low"
+hz = 420
+attack = 0.02
+hold = 9.2
 decay = 0.05
-level = 0.3
+level = 0.8
 [[rain.layer]]
 kind = "noise"
 filter = "band"
-hz = 520
-attack = 0.01
-hold = 4.6
+hz = 640
+q = 0.6
+attack = 0.02
+hold = 9.2
 decay = 0.05
-level = 0.3
+level = 0.18
 
 # The screens: mains, and what whistles over it.
 [tubes]
@@ -44,14 +47,14 @@ hold = 2.3
 decay = 0.02
 level = 0.12
 
-# The Works, below everything.
+# The Works, below everything: a low D, under the street's music and in tune with it.
 [works]
 loop = 6.0
 blend = 1.0
 energy = -20
 [[works.layer]]
 kind = "modes"
-hz = 41
+hz = 36.6667
 modes = [[1, 0.8, 10], [2, 0.7, 10], [3, 0.5, 10], [4.02, 0.35, 10], [6, 0.15, 10]]
 hold = 7.2
 [[works.layer]]
@@ -251,21 +254,6 @@ decay = 0.006
 kind = "modes"
 hz = 420
 modes = [[1.0, 0.4, 0.012], [2.7, 0.3, 0.008]]
-
-# A bar is nearly full: a dry click behind his ear.
-[click]
-energy = -34
-[[click.layer]]
-kind = "noise"
-filter = "high"
-hz = 3200
-decay = 0.003
-level = 0.6
-[[click.layer]]
-kind = "modes"
-hz = 1450
-modes = [[1.0, 0.6, 0.02], [1.9, 0.4, 0.012]]
-notes = [[0.0, 1450], [0.09, 1450, 0.5]]
 
 # ---- what helps now
 

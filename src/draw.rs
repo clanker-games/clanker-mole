@@ -90,22 +90,22 @@ const fn vec([x, y, z]: [f32; 3]) -> Vec3 {
     vec3(x, y, z)
 }
 
-fn lamps(d: &mut DrawList, all: &[Bulb], mood: Mood, tick: u32) {
+fn lamps(d: &mut DrawList, all: &[Bulb], mood: Mood, gone: f32, tick: u32) {
     for (k, bulb) in all.iter().enumerate() {
         let color = Color::rgb(bulb.color[0], bulb.color[1], bulb.color[2]);
         // Some of them have a bad wire.
         let flickers = k % 7 == 3 && (tick / 4 + k as u32 * 37).wrapping_mul(2_654_435_761) >> 28 == 0;
         let strength = bulb.strength * if flickers { 0.45 } else { 1.0 };
-        let lamp = d.lamp(vec(bulb.at), bulb.reach, grayer(color, mood.gloom * 0.85)).strength(strength);
+        let lamp = d.lamp(vec(bulb.at), bulb.reach, grayer(color, mood.gloom * gone)).strength(strength);
         if bulb.outer > 0.0 {
             lamp.cone(vec(bulb.way), bulb.inner, bulb.outer);
         }
     }
 }
 
-fn light(d: &mut DrawList, camera: Camera3, place: Place, mood: Mood) {
+fn light(d: &mut DrawList, camera: Camera3, place: Place, mood: Mood, gone: f32) {
     let red = |color: Color, by: f32| Color::rgba((f32::from(color.r) + 40.0 * by * mood.wounds) as u8, color.g, color.b, color.a);
-    let gray = |color: Color| grayer(color, mood.gloom * 0.8);
+    let gray = |color: Color| grayer(color, mood.gloom * gone);
     match place {
         Place::Street => d
             .scene(camera)
@@ -124,7 +124,7 @@ fn light(d: &mut DrawList, camera: Camera3, place: Place, mood: Mood) {
     };
 }
 
-fn finish(d: &mut DrawList, place: Place, mood: Mood) {
+fn finish(d: &mut DrawList, place: Place, mood: Mood, gone: f32) {
     let mixed = |a: f32, b: f32, by: f32| a + (b - a) * by;
     let (contrast, light, dark) = match place {
         Place::Street => (1.09, Color::rgba(240, 214, 160, 24), Color::rgba(12, 22, 20, 44)),
@@ -136,7 +136,7 @@ fn finish(d: &mut DrawList, place: Place, mood: Mood) {
     let width = if mood.fatigue > 0.25 { 5 } else { 4 };
     d.finish()
         .glow(width, mixed(glow, 3.2, mood.fatigue))
-        .tone(contrast, mixed(0.92, 0.11, mood.gloom) + 0.12 * hurt * (1.0 - mood.gloom))
+        .tone(contrast, mixed(0.92, 0.92 * (1.0 - gone), mood.gloom) + 0.12 * hurt * (1.0 - mood.gloom))
         .wash(light, dark);
 }
 
@@ -353,17 +353,19 @@ pub fn seen(d: &mut DrawList, world: &World, camera: Camera3) {
     let mood = world.mood();
     let tube = world.on_tube();
     let place = if tube { Place::Street } else { man.place };
-    light(d, camera, place, mood);
+    // How much of its color the picture loses at full gloom.
+    let gone = 1.0 - world.tuning.gloom_color.clamp(0.0, 1.0);
+    light(d, camera, place, mood, gone);
     match place {
         Place::Street => {
             pieces(d, STREET);
-            lamps(d, STREET_LAMPS, mood, world.tick);
+            lamps(d, STREET_LAMPS, mood, gone, world.tick);
             crate::street::draw(d, world, mood);
             rain(d, camera, world.tick);
         }
         Place::Den => {
             pieces(d, DEN);
-            lamps(d, DEN_LAMPS, mood, world.tick);
+            lamps(d, DEN_LAMPS, mood, gone, world.tick);
             crate::den::draw(d, world, mood);
         }
     }
@@ -376,6 +378,6 @@ pub fn seen(d: &mut DrawList, world: &World, camera: Camera3) {
         // A bad camera has no color, and burns out what is bright.
         d.finish().glow(4, 1.6).tone(1.32, 0.0).wash(Color::rgba(200, 224, 208, 34), Color::rgba(16, 24, 20, 60));
     } else {
-        finish(d, place, mood);
+        finish(d, place, mood, gone);
     }
 }

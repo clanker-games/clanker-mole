@@ -11,13 +11,15 @@ A 3D game on Clanker Engine, a Rust engine made for AI agents: everything is cod
 
 ## The project
 
-- The canvas is 640×360. The world is drawn at 640×360 at most and enlarged, `SCENE_DRAW_MAX`, and the letters over it are as sharp as the window.
+- The canvas is 640×360, and the window draws both the world and the letters at its own size. `SCENE_DRAW_MAX` in `src/lib.rs` would hold the world to a coarser one: it was 640×360 until the owner played it and asked for more.
 - The rules count in meters, x to the east and y to the **south**, z up; `place::north(x, n)` turns a place of the art, which counts north, into one of the game. A scene has 32 units to a meter, `place::M`. Seconds are seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
 - `src/lib.rs` is the `World` and its cameras, `night.rs` which screen is up and what the buttons do on it, `rules.rs` the plan's rules with no picture, `words.rs` every word and how each case is staged, `hud.rs` what is drawn over the picture, `street.rs`, `den.rs` and `draw.rs` the places, `man.rs` and `moves.rs` the Lodger, `folk.rs` everyone else, `brawl.rs` the fight. `tuning.toml` holds every number, the six cases among them. `flesh.rs` is what happens to his body: the great job, the empty places, the buyer, the doctor and the bench.
 - `src/rules.rs` is `sim.py` of the plan line for line, and `tests/rules.rs` holds it to 400 of its runs. Change a rule in the plan first, write `tests/data/nights.txt` again with `scripts/rules/trace.py FOLDER`, then change it here.
 - `src/art.rs`, `assets/*.mesh`, `palette.txt` and `surfaces.txt` are written by `python scripts/art/export.py`, `src/letters/courier.rs` by `scripts/letters.py`. Never edit them by hand.
 - The bars show at home alone, by the owner's word, `bars` in `tuning.toml`, and costs show plainly except after a drink, `World::shows`.
+- Outside, a bar that is nearly full is named once, in a line, `World::warns`. It used to click until it went down, which the owner could not stand: let nothing repeat.
+- The street's music is `assets/music_street.wav`, written by `python scripts/music.py`, which needs numpy, until the owner puts a track in its place. The rain is dull and quiet by the owner's word: `cargo sim sound rain` has half of it under 310 Hz, and it was a hiss with half over 2,600.
 - Suspicion has no bar and no number, by the owner's word. Never show one: the street says it, `World::wonder`.
 - Walking is WASD or the left stick, looking the mouse or the right stick, and the rest the game's own actions, `World::ACTIONS`: `use`, `hurry`, `swipe`, `block`, `shove`. Name one in a text as `{use}`, never as a key.
 - To look at screens, `cargo run -q --release --example tour -- careful 4 out/t/a reads:2` has one of the players of `tests/player` play and writes each screen as the window draws it. `cases:1`, `watches:1` and `street:1` look at each case, each camera and the street as it grows wary, and `flesh:1` at everything that can happen to his body. `--example film` does it for a script of buttons.

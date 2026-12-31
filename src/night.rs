@@ -177,8 +177,6 @@ pub const STOOL: Vec2 = north(1.75, 3.35);
 /// The crate with what helps now and costs later.
 pub const CRATE: Vec2 = north(0.55, 4.35);
 pub const BED: Vec2 = north(-1.5, 2.3);
-/// The steps from one click of the gauge to the next.
-pub const CLICKS: u32 = 54;
 const CLAWS_AT: Vec2 = north(-0.6, 12.0);
 
 const NORTH: f32 = -std::f32::consts::FRAC_PI_2;
@@ -636,7 +634,7 @@ impl World {
                     let vice = Vice::ALL[which];
                     self.run.has_one(&self.tuning.rules, vice);
                     events.push(Event::Takes { vice });
-                    self.man.begins(Doing::Takes);
+                    self.man.begins(Doing::Takes { vice });
                     self.enters(Scene::Passes(Passes::Has(vice)));
                 }
                 Some(_) => self.enters(Scene::Free),
@@ -838,7 +836,7 @@ impl World {
                 self.man.gives_way(CRATE, dug);
                 self.man.gives_way(BENCH, dug);
             }
-            self.clicks(events);
+            self.warns();
         }
         let Some((spot, line)) = spot else { return };
         if !(pressed.held(USE) || pressed.a) {
@@ -919,16 +917,23 @@ impl World {
         }
     }
 
-    /// Whether the gauge has to say it by a click: he is out, and a bar is nearly full.
-    pub fn nearly(&self) -> bool {
-        let r = &self.tuning.rules;
-        let full = |bar: Bar| self.run.bar(bar) >= self.run.long(r, bar) * 5 / 6 && !self.turned(bar);
-        self.tuning.bars == Bars::Home && self.kept.opened && self.man.place == Place::Street && Bar::ALL.into_iter().any(full)
+    /// Whether a bar is nearly full, and has not turned.
+    pub fn nearly(&self, bar: Bar) -> bool {
+        self.run.bar(bar) >= self.run.long(&self.tuning.rules, bar) * 5 / 6 && !self.turned(bar)
     }
 
-    fn clicks(&mut self, events: &mut Vec<Event>) {
-        if self.nearly() && self.tick.is_multiple_of(CLICKS) {
-            events.push(Event::Clicks);
+    /// Outside he can't read his bars, so he feels it when one is nearly full: a line that
+    /// names it, once, and not again before it has gone down and come back.
+    fn warns(&mut self) {
+        let told = std::mem::take(&mut self.warned);
+        self.warned = told.into_iter().filter(|&bar| self.nearly(bar)).collect();
+        let out = self.tuning.bars == Bars::Home && self.kept.opened && self.man.place == Place::Street;
+        if !out || !self.sayings.is_empty() {
+            return;
+        }
+        if let Some(bar) = Bar::ALL.into_iter().find(|&bar| self.nearly(bar) && !self.warned.contains(&bar)) {
+            self.warned.push(bar);
+            self.says("", words::nearly(bar));
         }
     }
 

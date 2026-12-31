@@ -15,9 +15,13 @@ v0.3, dated today, and commits nothing. -->
 - Six jobs, each held down before it counts, with what it costs on the button.
 - Nobody tells you how close they are to knowing you. Watch the street.
 - Cigarettes, drink, coffee and live worms wait on a crate at home. They help tonight.
-- You only read your bars at home. Outside, listen for the click.
+- You only read your bars at home. Outside, you're told once when one is nearly full.
 - One night the Works sends everyone down, and not all of you comes back up. Buy a hook or a peg leg, or wait for their doctor.
 - A bench at home for claws, gloves, braces, soles, a vest and a lens.
 - When things go badly, somebody comes and offers to buy a part of you.
 - The angrier you are, the less you feel. It waits for you.
 - When you fall, one of three things stays for the next man.
+- The street has music of its own, and the rain is softer.
+- The picture is as sharp as your window.
+- Gloom takes some of the color, and never all of it.
+- A cigarette, a bottle, a mug and worms all reach his mouth.
