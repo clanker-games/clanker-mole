@@ -464,7 +464,7 @@ fn tags(d: &mut DrawList, world: &World, mut taken: Vec<Rect>) {
         let mut on = if way.x == 0.0 { Rect::new(tip.x - wide / 2.0, tip.y - 24.0, wide, 17.0) } else { Rect::new(tip.x - way.x * 7.0 - if way.x > 0.0 { wide } else { 0.0 }, tip.y - 8.5, wide, 17.0) };
         let lies = |on: Rect, taken: &[Rect]| taken.iter().any(|other| on.x < other.right() && other.x < on.right() && on.y < other.bottom() && other.y < on.bottom());
         let mut tries = 0;
-        while lies(on, &taken) && tries < 5 {
+        while lies(on, &taken) && tries < 9 {
             on.y -= 6.0;
             tries += 1;
         }
