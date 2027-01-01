@@ -16,11 +16,13 @@ pub mod folk;
 pub mod hud;
 pub mod letters;
 pub mod man;
+pub mod menu;
 pub mod moves;
 pub mod night;
 pub mod place;
 pub mod rules;
 pub mod street;
+pub mod teach;
 pub mod words;
 
 use brawl::Brawl;
@@ -29,6 +31,7 @@ use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man};
 use night::{Came, Card, Kept, Passes, Saying, Scene};
 use place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, M, Place, RUNGS, north};
+use teach::{Lesson, Teach};
 use rules::{Bar, Case, Choice, Rules, Run, Slot, Upgrade, Vice};
 
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
@@ -38,6 +41,7 @@ pub const HURRY: Act = Act::of(World::ACTIONS, "hurry");
 pub const SWIPE: Act = Act::of(World::ACTIONS, "swipe");
 pub const BLOCK: Act = Act::of(World::ACTIONS, "block");
 pub const SHOVE: Act = Act::of(World::ACTIONS, "shove");
+pub const TEACH: Act = Act::of(World::ACTIONS, "teach");
 
 /// The numbers a person tunes while watching. `tuning.toml` is the only place the
 /// values live, and says what each does.
@@ -51,9 +55,14 @@ pub struct Tuning {
     pub pace: f32,
     pub hurry: f32,
     pub hold: f32,
+    /// How loud the rain and the music are, and how much color is left at full gloom.
+    pub rain: f32,
+    pub music: f32,
+    pub gloom_color: f32,
     pub begin: Begin,
     pub bars: Bars,
     pub costs: Costs,
+    pub teach: Teach,
     pub rules: Rules,
     pub cases: Vec<Case>,
     pub brutal: Choice,
@@ -129,8 +138,6 @@ pub enum Event {
     Hits,
     Blocks,
     Dawn,
-    /// The gauge behind his ear: a bar is nearly full.
-    Clicks,
     Takes { vice: Vice },
     /// A night begins, and is saved.
     Night { night: i32 },
@@ -168,10 +175,14 @@ pub struct World {
     pub day_after: Option<String>,
     /// How near they had come when he last noticed.
     pub wondered: u8,
+    /// The bars he has been told are nearly full, until they go down again.
+    pub warned: Vec<Bar>,
     pub came: Vec<Came>,
     pub was_turned: Vec<Bar>,
     pub offers: Vec<Upgrade>,
     pub sayings: Vec<Saying>,
+    /// What he is told of how things work, once.
+    pub lessons: Vec<Lesson>,
     /// Which of the two calls he has heard, and how many are dug out at the gate.
     pub heard: [bool; 2],
     pub hauled: f32,
@@ -337,14 +348,17 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "mole";
     const TITLE: &'static str = "Mole";
+    const MENU: MenuLook = menu::LOOK;
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
     const WINDOW_DRAW_MAX: (u32, u32) = (1920, 1080);
     const GPU_SCENE: bool = true;
-    /// The world is drawn as coarse as the canvas, and what is written over it is sharp.
-    const SCENE_DRAW_MAX: Option<(u32, u32)> = Some(CANVAS_SIZE);
+    /// The world has a pixel for each of the window's, by the owner's word. A size here, as
+    /// `Some((1280, 720))`, draws it no larger than that, in squares.
+    const SCENE_DRAW_MAX: Option<(u32, u32)> = None;
     const LOOK: bool = true;
     const SLOTS: u32 = 3;
     const HEARING: f32 = 26.0 * M;
+    const MUSIC: &'static [&'static str] = &["music_street"];
 
     const ACTIONS: &'static [Action] = &[
         Action::new("use", "Use, talk, choose").key(Bind::E).pad(Bind::PadWest),
@@ -352,6 +366,7 @@ impl Game for World {
         Action::new("swipe", "Swipe").key(Bind::MouseLeft).pad(Bind::PadRT),
         Action::new("block", "Block").key(Bind::MouseRight).pad(Bind::PadLT),
         Action::new("shove", "Shove").key(Bind::Q).pad(Bind::PadRB),
+        Action::new("teach", "Explain it all again").menu(),
     ];
 
     /// Every file in `assets/`, by its path from that folder. A test fails on a
@@ -360,6 +375,7 @@ impl Game for World {
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
         AssetFile { name: "surfaces.txt", bytes: include_bytes!("../assets/surfaces.txt") },
         AssetFile { name: "sounds.toml", bytes: include_bytes!("../assets/sounds.toml") },
+        AssetFile { name: "music_street.wav", bytes: include_bytes!("../assets/music_street.wav") },
         AssetFile { name: "street.mesh", bytes: include_bytes!("../assets/street.mesh") },
         AssetFile { name: "den.mesh", bytes: include_bytes!("../assets/den.mesh") },
         AssetFile { name: "tunnel.mesh", bytes: include_bytes!("../assets/tunnel.mesh") },
@@ -396,10 +412,12 @@ impl Game for World {
             helped: false,
             day_after: None,
             wondered: 0,
+            warned: Vec::new(),
             came: Vec::new(),
             was_turned: Vec::new(),
             offers: Vec::new(),
             sayings: Vec::new(),
+            lessons: Vec::new(),
             heard: [false; 2],
             hauled: 0.0,
             evening: false,
@@ -429,6 +447,7 @@ impl Game for World {
         } else {
             self.scene_steps(input, events);
         }
+        self.teaches(&input.newly_pressed(&self.prev));
         self.man_steps(events);
         if self.man.place == Place::Street || self.on_tube() || self.scene == Scene::Caught {
             self.street_steps();
@@ -445,6 +464,10 @@ impl Game for World {
             draw::world(d, self);
         }
         hud::draw(d, self);
+    }
+
+    fn draw_menu(&self, _seat: u32, menu: &MenuView, d: &mut DrawList) {
+        menu::draw(self, menu, d);
     }
 
     fn sound(event: &Event) -> Option<&'static str> {
@@ -475,7 +498,6 @@ impl Game for World {
             Event::Hits => "hit",
             Event::Blocks => "block",
             Event::Dawn => "dawn",
-            Event::Clicks => "click",
             Event::Takes { vice: Vice::Smoke } => "match",
             Event::Takes { vice: Vice::Drink } => "pour",
             Event::Takes { vice: Vice::Coffee } => "mug",
@@ -492,7 +514,10 @@ impl Game for World {
         let light = 1.0 - self.dark * 0.8;
         let mood = self.mood();
         let quiet = if card { 0.35 } else { 1.0 };
-        voices.play("rain").level(if street { 0.8 * light } else if card { 0.12 } else { 0.1 });
+        let tuning = &self.tuning;
+        voices.play("rain").level(tuning.rain.clamp(0.0, 2.0) * if street { light } else if card { 0.3 } else { 0.25 });
+        // Only out in the street, and it goes on where it would be when he comes up again.
+        voices.play("music_street").level(if street { tuning.music.clamp(0.0, 2.0) * (1.0 - self.dark) } else { 0.0 }).since(self.tick.into());
         voices.play("tubes").level(if street || card { 0.0 } else { 0.5 * light });
         // The Works is louder the nearer its gate, and as he gives up.
         let near = if street { ((-self.man.at.y - 4.0) / 24.0).clamp(0.0, 1.0) } else { 0.2 };

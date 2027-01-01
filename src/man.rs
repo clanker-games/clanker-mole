@@ -5,8 +5,8 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::moves::{Arm, Body, LODGER, Leg};
-use crate::rules::{Place as Holds, Run, Slot};
-use crate::place::{CM, M, Place, north};
+use crate::rules::{Place as Holds, Run, Slot, Vice};
+use crate::place::{CM, M, Place};
 use crate::{HURRY, Tuning};
 
 pub fn body() -> Body {
@@ -31,7 +31,7 @@ pub enum Doing {
     Hurt { from: f32 },
     /// A hand on a lever, or a switch, before him.
     /// Something goes to his mouth.
-    Takes,
+    Takes { vice: Vice },
     /// A receiver at his ear.
     Listens,
     /// His right hand goes to where his left arm was.
@@ -73,6 +73,17 @@ pub const DESK: f32 = 82.0;
 /// The seconds on a ladder, and the meters he goes on it.
 pub const LADDER_TIME: f32 = 1.7;
 pub const LADDER_HIGH: f32 = 2.35;
+
+const PI: f32 = std::f32::consts::PI;
+const NORTH: f32 = -std::f32::consts::FRAC_PI_2;
+const SOUTH: f32 = std::f32::consts::FRAC_PI_2;
+/// From here on he is in his tunnel.
+const MOUTH: f32 = -1.35;
+/// The middle of his den, and how far from it the eye goes round it.
+const MIDDLE: Vec2 = vec2(0.0, -2.95);
+const ROUND: Vec2 = vec2(2.2, 2.63);
+/// How far the view is turned before the eye goes round.
+const LEANS: f32 = 0.5;
 
 /// How far down he looks as he sets out: his feet and the road before them are seen.
 const PITCH: f32 = 0.2;
@@ -125,7 +136,7 @@ impl Man {
 
     /// How far his crutch leans beside him, 0 to 1: it does while he has both hands to use.
     pub fn leans(&self) -> f32 {
-        if matches!(self.doing, Doing::Takes | Doing::Listens | Doing::Climbs { .. }) { 1.0 } else { self.sat }
+        if matches!(self.doing, Doing::Takes { .. } | Doing::Listens | Doing::Climbs { .. }) { 1.0 } else { self.sat }
     }
 
     /// Puts him somewhere at once.
@@ -133,6 +144,9 @@ impl Man {
         (self.place, self.at, self.faces, self.yaw, self.up, self.vel) = (place, at, faces, faces, 0.0, Vec2::ZERO);
         self.goes_by = faces;
         self.pitch = PITCH;
+        if place == Place::Den {
+            self.yaw = if self.in_tunnel() { SOUTH } else { NORTH };
+        }
         if self.person.limp.is_some() {
             return self.stands_up(at, faces);
         }
@@ -164,6 +178,12 @@ impl Man {
         let by = vec2(f32::from(input.look.0), f32::from(input.look.1)) * tuning.look_speed;
         self.yaw = wrapped(self.yaw + by.x);
         self.pitch = (self.pitch + by.y).clamp(-0.5, 0.85);
+    }
+
+    /// The view of his den, turned to his tunnel by a share of the way, 0 to 1.
+    pub fn turns_to(&mut self, tunnel: f32) {
+        (self.yaw, self.pitch) = (wrapped(NORTH + PI * tunnel), PITCH);
+        self.goes_by = NORTH;
     }
 
     /// Goes the way the buttons say, as the eye sees it.
@@ -199,7 +219,7 @@ impl Man {
         if self.vel.length() < 0.03 {
             self.vel = Vec2::ZERO;
         }
-        let was = self.at;
+        let (was, tunnel) = (self.at, self.in_tunnel());
         // A case can have him stand where he could not walk: he comes out of there.
         let near = self.place.nearest(self.at, dug);
         self.at = if near == self.at { self.place.go(self.at, self.vel * DT, dug) } else { self.at + (near - self.at) * 0.15 + (near - self.at).normalized() * 0.01 };
@@ -207,6 +227,10 @@ impl Man {
             self.faces = toward(self.faces, to.angle(), 0.13);
         }
         self.vel = (self.at - was) * (1.0 / DT);
+        if self.in_tunnel() != tunnel {
+            // The view goes with him, into the tunnel and out of it.
+            (self.yaw, self.pitch) = (if tunnel { NORTH } else { SOUTH }, PITCH);
+        }
     }
 
     /// Turns to `faces` by himself.
@@ -233,13 +257,13 @@ impl Man {
             Doing::Shoves => man.shoves(self.time),
             Doing::Blocks { struck } => man.blocks(struck),
             Doing::Hurt { from } => man.hurts(from, self.time),
-            Doing::Takes => takes(&man, self.time, false),
-            Doing::Listens => takes(&man, self.time.min(1.9), true),
+            Doing::Takes { vice } => takes(&man, self.time, Some(vice)),
+            Doing::Listens => takes(&man, self.time.min(1.9), None),
             Doing::Feels => feels(&man, self.time),
             Doing::Down => man.goes(&self.person, self.limps),
         };
         let mut hold = hold;
-        if man.leg == Leg::Crutch && !matches!(self.doing, Doing::Walks | Doing::Takes | Doing::Listens | Doing::Climbs { .. } | Doing::Down) {
+        if man.leg == Leg::Crutch && !matches!(self.doing, Doing::Walks | Doing::Takes { .. } | Doing::Listens | Doing::Climbs { .. } | Doing::Down) {
             man.leans(&self.person, &mut hold, self.sat);
         }
         let place = self.place;
@@ -263,22 +287,34 @@ impl Man {
         (if open { self.at + aside } else { self.at }, ahead * -1.0)
     }
 
+    /// Whether he is in the tunnel, or at its mouth, and is seen from behind.
+    pub fn in_tunnel(&self) -> bool {
+        self.place == Place::Den && self.at.y > MOUTH
+    }
+
     /// His den is seen from its walls, as a room in a play is, since he knows it and it is
-    /// too small to walk behind him in: from the tunnel's side, or into the tunnel.
+    /// too small to walk behind him in: from the mouth of his tunnel at first, and the eye goes
+    /// round the walls as the view is turned, so all of it can be seen. In the tunnel it is
+    /// behind him.
     fn room(&self, tuning: &Tuning) -> Camera3 {
-        // The mouse leans the view a little.
-        let lean = wrapped(self.yaw - north(0.0, 1.0).angle()).clamp(-0.5, 0.5) * 0.6;
-        let (from, at) = if self.at.y > -1.35 {
+        let (from, at) = if self.in_tunnel() {
+            // The mouse leans the view a little.
+            let lean = wrapped(self.yaw - SOUTH).clamp(-0.5, 0.5) * 0.6;
             let y = (self.at.y - 2.6).max(-4.2);
-            (vec3(0.45, y, 1.75), vec3(0.0, y + 4.0, 0.95))
+            let (sin, cos) = trig::sin_cos(lean);
+            (vec3(0.45, y, 1.75), vec3(0.45 - 0.45 * cos - 4.0 * sin, y - 0.45 * sin + 4.0 * cos, 0.95))
         } else {
-            let x = self.at.x;
-            (vec3(x * 0.12, -0.32, 1.85), vec3(x * 0.42, -5.0, 1.12))
+            // A little of it leans the view, and more of it goes round.
+            let off = wrapped(self.yaw - NORTH);
+            let turned = if off.abs() < LEANS { off * 0.6 } else { (0.6 * LEANS + (off.abs() - LEANS) * (PI - 0.6 * LEANS) / (PI - LEANS)).copysign(off) };
+            let way = Vec2::from_angle(NORTH + turned);
+            let aside = way.perpendicular();
+            let his = aside * (self.at - MIDDLE).dot(aside);
+            let from = MIDDLE - vec2(way.x * ROUND.x, way.y * ROUND.y) + his * 0.12;
+            (from.at_height(1.85), (MIDDLE + way * 2.05 + his * 0.42).at_height(1.12))
         };
-        let way = at - from;
-        let (sin, cos) = trig::sin_cos(lean);
-        let turned = vec3(way.x * cos - way.y * sin, way.x * sin + way.y * cos, way.z - self.pitch.clamp(-0.3, 0.3) * 2.0 + 0.12);
-        Camera3::look(from * M, (from + turned) * M).angle(tuning.view_angle + 0.05).near(0.05 * M)
+        let at = at + vec3(0.0, 0.0, 0.12 - self.pitch.clamp(-0.3, 0.3) * 2.0);
+        Camera3::look(from * M, at * M).angle(tuning.view_angle + 0.05).near(0.05 * M)
     }
 
     pub fn camera(&self, tuning: &Tuning) -> Camera3 {
@@ -361,9 +397,13 @@ fn feels(man: &Body, time: f32) -> Hold {
     Hold::new(FEELS, pose).on_feet().over(12)
 }
 
+/// His lips at the right side of his jaw, from the joint of his head: ahead, to his right and
+/// up, in meters.
+pub const LIPS: Vec3 = vec3(0.187, 0.028, 0.008);
+
 /// The right hand goes to the table, then to his mouth, and then down in front of him.
-/// To his ear, it stays.
-fn takes(man: &Body, time: f32, ear: bool) -> Hold {
+/// To his ear, with nothing to take, it stays.
+fn takes(man: &Body, time: f32, vice: Option<Vice>) -> Hold {
     let (b, cm) = (&man.build, man.cm);
     let share = |from: f32, to: f32| {
         let x = ((time - from) / (to - from)).clamp(0.0, 1.0);
@@ -371,7 +411,13 @@ fn takes(man: &Body, time: f32, ear: bool) -> Hold {
     };
     let (reaches, lifts, leaves) = (share(0.1, 0.55), share(0.75, 1.35), share(2.9, 3.4));
     let mut pose = Pose::trunk(b, vec3(0.0, 0.0, b.stands() - 1.5 * cm), 0.1 + 0.16 * reaches * (1.0 - lifts), 0.0);
-    pose.look(0.3 - 0.55 * lifts * (1.0 - leaves), 0.0);
+    // To drink he puts his head back, and his snout goes up out of the way.
+    let back = match vice {
+        Some(Vice::Drink) => 0.62,
+        Some(Vice::Coffee) => 0.36,
+        _ => 0.0,
+    } * lifts * (1.0 - share(1.9, 2.35));
+    pose.look(0.3 - 0.55 * lifts * (1.0 - leaves) - back, 0.0);
     for side in 0..2 {
         let sign = if side == 0 { -1.0 } else { 1.0 };
         pose.step(b, side, vec3(-sign * 4.0 * cm, sign * 11.0 * cm, 0.0), 0.0, 0.15);
@@ -379,12 +425,24 @@ fn takes(man: &Body, time: f32, ear: bool) -> Hold {
         pose.arm(b, side, 0.1, 0.12, 0.4, 0.1);
     }
     let rest = pose.hands[1];
-    let table = if ear { vec3(-8.0, 34.0, 128.0) } else { vec3(46.0, 12.0, 72.0) } * cm;
-    let mouth = pose.neck + if ear { vec3(6.0, 19.0, -3.0) } else { vec3(27.0, 13.0, -7.0) } * cm;
+    let table = if vice.is_none() { vec3(-8.0, 34.0, 128.0) } else { vec3(46.0, 12.0, 72.0) } * cm;
+    // His wrist, by how what he holds is held: beside his lips, since his snout goes on over them.
+    let lips = pose.neck + (pose.face * LIPS.x + vec3(0.0, LIPS.y, 0.0) + pose.crown * LIPS.z) * M;
+    let mouth = match vice {
+        None => pose.neck + vec3(6.0, 19.0, -3.0) * cm,
+        Some(Vice::Smoke) => lips + vec3(0.0, 16.0, -11.0) * cm,
+        Some(Vice::Drink) => lips + vec3(5.0, 13.0, -7.0) * cm,
+        Some(Vice::Coffee) => lips + vec3(0.0, 12.0, -14.0) * cm,
+        Some(Vice::Worms) => lips + vec3(0.0, 16.0, -11.0) * cm,
+    };
     let at = rest + (table - rest) * reaches;
     let at = at + (mouth - at) * lifts;
     let at = at + (pose.neck + vec3(36.0, 17.0, -24.0) * cm - at) * share(1.9, 2.35);
-    pose.reach(1, at + (rest - at) * leaves, vec3(-0.3, 1.0, -0.8));
+    pose.reach(1, at + (rest - at) * leaves, match vice {
+        None => vec3(-0.3, 1.0, -0.8),
+        Some(Vice::Drink | Vice::Coffee) => vec3(0.4, 1.0, -1.1),
+        Some(_) => vec3(0.2, 1.0, -0.5),
+    });
     Hold::new(TAKES, pose).on_feet().over(10)
 }
 

@@ -19,6 +19,8 @@ path = "tests/main.rs"
 # Not limited. `gpu` is for the examples that draw a picture as the window does.
 [dev-dependencies]
 gpu.workspace = true
+# To read a save file of an older version, as the window does.
+harness.workspace = true
 
 [lints]
 workspace = true
@@ -34,6 +36,7 @@ members = ["tools"]
 [workspace.dependencies]
 engine = { path = "../clanker-engine/crates/engine" }
 gpu = { path = "../clanker-engine/crates/gpu" }
+harness = { path = "../clanker-engine/crates/harness" }
 sim = { path = "../clanker-engine/crates/sim" }
 play = { path = "../clanker-engine/crates/play" }
 ship = { path = "../clanker-engine/crates/ship" }

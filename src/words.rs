@@ -4,7 +4,9 @@
 use engine::prelude::*;
 
 use crate::folk::{Way, Who};
+use crate::night::Spot;
 use crate::place::{Place, north};
+use crate::teach::How;
 use crate::rules::{Bar, End, Gear, Place as Holds, Shown, Shut, Slot, Tone, Upgrade, Vice, Why};
 
 pub struct Said {
@@ -452,6 +454,16 @@ pub fn bar(bar: Bar) -> (&'static str, &'static str) {
     }
 }
 
+/// How he feels it outside, where he can't read the bar, that it is nearly full.
+pub fn nearly(bar: Bar) -> &'static str {
+    match bar {
+        Bar::Anger => "Your jaw is tight. Your anger is nearly full.",
+        Bar::Wounds => "You're bleeding again. Your wounds are nearly full.",
+        Bar::Fatigue => "Your legs drag. Your fatigue is nearly full.",
+        Bar::Gloom => "Every lamp looks dull. Your gloom is nearly full.",
+    }
+}
+
 /// What a bar has turned into, for as long as it lasts.
 pub fn turned(bar: Bar) -> (&'static str, &'static str) {
     match bar {
@@ -523,8 +535,8 @@ pub const MORNING: [&str; 3] = ["Nobody saw.", "In the morning the Works thanks 
 /// What it thanks him for, by which call he took.
 pub const THANKS: [&str; 2] = ["for coming.", "for trying to catch Edda."];
 
-pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, the gauge clicks when one is nearly full.";
-pub const RADIO_FIRST: [&str; 2] = ["You're doing well. Just a little more.", "Stay hidden. They look for their spy among the kind ones."];
+pub const GAUGE_LAST: &str = "Each choice tells you what it does to the bars. You only read them at home, by the screens. Outside, you feel it when one is nearly full.";
+pub const RADIO_FIRST: [&str; 2] = ["You're doing well. Just a little more.", "Seven nights. Do what they ask, and stay hidden. They look for their spy among the kind ones."];
 pub const RADIO_HARSH: &str = "Don't tell me who it was. Tell me what was in the room.";
 pub const RADIO_BACK: &str = "How many nights did it last? Did you still take orders?";
 pub const RADIO_NEXT: &str = "You're doing well. Just a little more.";
@@ -597,5 +609,54 @@ pub fn after(vice: Vice) -> &'static str {
 }
 pub const WITHOUT: &str = "You went without, and you felt every hour of it.";
 pub const SWIMS: &str = "You drank last night. The numbers swim.";
+
+// ---- what a newcomer is told, once
+
+/// Each line, with the name it is remembered by.
+pub fn how(how: How) -> (&'static str, &'static str) {
+    match how {
+        How::Look => ("look", "The yellow mark is where you're wanted. {hurry} to hurry."),
+        How::Case => ("case", "Every choice spends hours, the lamps at the top right, and moves your bars. The last line on it is what the Works will make of it."),
+        How::Quiet => ("quiet", "They've begun to wonder about you. A cruel job settles them, and so does an evening at the table by your hatch."),
+        How::High => ("high", "Don't let a bar fill up. The stove brings down anger and gloom, sleep brings down fatigue, and the crate has something for each."),
+        How::Watch => ("watch", "Something you did is about to come out. An hour at the screens tonight, and it goes badly less often."),
+        How::Dig => ("dig", "After five hours of digging it comes up at the far end of the street. Every job is nearer then, and you can slip away from a fight."),
+        How::Wrath => ("wrath", "Only one thing ends this: a night given to the people you hurt that leaves your anger at 6 or less."),
+        How::Crippled => ("crippled", "You're crippled until your wounds are down to 14. Live worms help, and so does sleep, if you aren't worn out."),
+        How::Exhausted => ("exhausted", "You're exhausted until your fatigue is down to 12. Sleep and coffee take it off."),
+        How::Despair => ("despair", "Get your gloom down to 16, or after four nights you stop going up. The stove helps, and so does a drink."),
+    }
+}
+
+/// The name of a thing he can use, as it shows until he has.
+pub fn tag(spot: Spot) -> &'static str {
+    match spot {
+        Spot::Face => "Your tunnel",
+        Spot::Chair => "The screens",
+        Spot::Stove => "The stove",
+        Spot::Crate => "Something to help",
+        Spot::Bench => "The bench",
+        Spot::Bed => "Your bed",
+        Spot::Gin => "Cards and gin",
+        Spot::Hatch => "The hatch",
+        _ => "",
+    }
+}
+
+pub const GO_HOME: &str = "That's done. Go home, down the hatch.";
+pub const SPEND: &str = "Spend them as you like, and then sleep.";
+/// The handler, as his tunnel is shown to him.
+pub const RADIO_TUNNEL: &str = "How far does your tunnel go now? Keep at it. I'd like to know what they have behind that wall.";
+
+/// What would have helped, the first time that it ends this way.
+pub fn end_hint(end: End) -> Option<(&'static str, &'static str)> {
+    Some(match end {
+        End::Found => ("end_found", "A kind choice gets you noticed. A cruel one, or an evening of cards and gin, and they wonder less."),
+        End::Wrath => ("end_wrath", "Kind choices, the stove and a cigarette bring anger down. Once it's full, only a night of making it up to people does."),
+        End::Despair => ("end_despair", "Kind choices, the stove and a drink bring gloom down."),
+        End::Dead => ("end_dead", "Sleep heals wounds if you aren't worn out, and so do live worms. Full wounds and one more kill you."),
+        End::Stands => return None,
+    })
+}
 
 pub const NEXT: &[&str] = &["The Works makes another one.", "The operation finds him, and he is ready to talk.", "He wakes up in the same den."];

@@ -11,6 +11,7 @@ use crate::man::{Doing, wrapped};
 use crate::place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, Place, north};
 use crate::flesh::BENCH;
 use crate::rules::{Bar, Blows, End, Gear, Later, Run, Shown, Slot, Upgrade, Vice, Why};
+use crate::teach::Teach;
 use crate::{Bars, BLOCK, Costs, Event, SHOVE, SWIPE, USE, World, den, street, words};
 
 /// What stays when he falls, and what a save keeps beside the run.
@@ -102,6 +103,8 @@ pub enum Scene {
     /// He goes where he likes.
     Free,
     Case,
+    /// The eye goes round to his tunnel, the first time.
+    Tunnel,
     /// The crate by his desk, and which of the four he has tonight.
     Crate,
     /// What he did, and whether someone comes for him over it.
@@ -177,8 +180,6 @@ pub const STOOL: Vec2 = north(1.75, 3.35);
 /// The crate with what helps now and costs later.
 pub const CRATE: Vec2 = north(0.55, 4.35);
 pub const BED: Vec2 = north(-1.5, 2.3);
-/// The steps from one click of the gauge to the next.
-pub const CLICKS: u32 = 54;
 const CLAWS_AT: Vec2 = north(-0.6, 12.0);
 
 const NORTH: f32 = -std::f32::consts::FRAC_PI_2;
@@ -407,14 +408,14 @@ impl World {
     }
 
     /// Where to go now, over the picture, with what to say of it.
-    pub fn goal(&self) -> Option<(Vec2, &'static str)> {
+    pub fn goal(&self) -> Option<(Option<Vec2>, String)> {
         let home = |at: Vec2| if self.man.place == Place::Den { at } else { HATCH };
         match self.scene {
             Scene::Free => match self.case() {
-                Some(case) if case.place == self.man.place => Some((case.spot, case.job)),
-                Some(case) => Some((if case.place == Place::Den { HATCH } else { LADDER }, case.job)),
-                None if self.run.hours <= 0 => Some((home(BED), "The night is over. Sleep.")),
-                None => None,
+                Some(case) if case.place == self.man.place => Some((Some(case.spot), case.job.into())),
+                Some(case) => Some((Some(if case.place == Place::Den { HATCH } else { LADDER }), case.job.into())),
+                None if self.run.hours <= 0 => Some((Some(home(BED)), "The night is over. Sleep.".into())),
+                None => self.next(),
             },
             _ => None,
         }
@@ -432,6 +433,9 @@ impl World {
     }
 
     fn begins_run(&mut self) {
+        if self.tuning.teach == Teach::Always {
+            self.forgets();
+        }
         self.run = Run::new(&self.tuning.rules, &self.kept.ups);
         self.shown = self.bars();
         self.wondered = 0;
@@ -461,6 +465,7 @@ impl World {
         self.folk = self.about();
         self.case_on = false;
         self.sayings.clear();
+        self.lessons.clear();
         let r = &self.tuning.rules;
         // On its last night there is nothing left to choose.
         if self.run.wrath > 0 && self.run.wrath_left(r) > 1 {
@@ -626,6 +631,12 @@ impl World {
                 None => {}
             },
             Scene::Free => self.free_steps(input, &pressed, events),
+            Scene::Tunnel => {
+                if self.since < DT * 1.5 {
+                    events.push(Event::Radio);
+                }
+                self.tunnel_steps(on);
+            }
             Scene::Case => {
                 if let Some(which) = self.board_steps(input, &pressed, events) {
                     self.chooses(which, events);
@@ -636,7 +647,7 @@ impl World {
                     let vice = Vice::ALL[which];
                     self.run.has_one(&self.tuning.rules, vice);
                     events.push(Event::Takes { vice });
-                    self.man.begins(Doing::Takes);
+                    self.man.begins(Doing::Takes { vice });
                     self.enters(Scene::Passes(Passes::Has(vice)));
                 }
                 Some(_) => self.enters(Scene::Free),
@@ -748,6 +759,9 @@ impl World {
             }
             Card::Paper { .. } => self.begins_night(),
             Card::End { end } => {
+                if let Some((what, _)) = words::end_hint(end) {
+                    self.learns(what);
+                }
                 self.kept.falls += 1;
                 self.offers(end);
                 self.enters(Scene::Pick);
@@ -838,7 +852,7 @@ impl World {
                 self.man.gives_way(CRATE, dug);
                 self.man.gives_way(BENCH, dug);
             }
-            self.clicks(events);
+            self.warns();
         }
         let Some((spot, line)) = spot else { return };
         if !(pressed.held(USE) || pressed.a) {
@@ -848,6 +862,7 @@ impl World {
             events.push(Event::Dead);
             return;
         }
+        self.uses(spot);
         let r = self.tuning.rules.clone();
         match spot {
             Spot::Case => {
@@ -919,16 +934,23 @@ impl World {
         }
     }
 
-    /// Whether the gauge has to say it by a click: he is out, and a bar is nearly full.
-    pub fn nearly(&self) -> bool {
-        let r = &self.tuning.rules;
-        let full = |bar: Bar| self.run.bar(bar) >= self.run.long(r, bar) * 5 / 6 && !self.turned(bar);
-        self.tuning.bars == Bars::Home && self.kept.opened && self.man.place == Place::Street && Bar::ALL.into_iter().any(full)
+    /// Whether a bar is nearly full, and has not turned.
+    pub fn nearly(&self, bar: Bar) -> bool {
+        self.run.bar(bar) >= self.run.long(&self.tuning.rules, bar) * 5 / 6 && !self.turned(bar)
     }
 
-    fn clicks(&mut self, events: &mut Vec<Event>) {
-        if self.nearly() && self.tick.is_multiple_of(CLICKS) {
-            events.push(Event::Clicks);
+    /// Outside he can't read his bars, so he feels it when one is nearly full: a line that
+    /// names it, once, and not again before it has gone down and come back.
+    fn warns(&mut self) {
+        let told = std::mem::take(&mut self.warned);
+        self.warned = told.into_iter().filter(|&bar| self.nearly(bar)).collect();
+        let out = self.tuning.bars == Bars::Home && self.kept.opened && self.man.place == Place::Street;
+        if !out || !self.sayings.is_empty() {
+            return;
+        }
+        if let Some(bar) = Bar::ALL.into_iter().find(|&bar| self.nearly(bar) && !self.warned.contains(&bar)) {
+            self.warned.push(bar);
+            self.says("", words::nearly(bar));
         }
     }
 

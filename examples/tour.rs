@@ -38,7 +38,10 @@ fn main() {
     let assets = Assets::of::<World>().unwrap_or_else(|errors| panic!("{:.1500}", format!("{errors:?}")));
     let (device, queue) = headless().expect("a GPU, or one made of software");
     let mut gpu = Renderer::new(&device, &queue, gpu::FORMAT, assets);
-    gpu.scenes_at_most(World::SCENE_DRAW_MAX);
+    let size = |name: &str| told(name).map(|size| size.split_once('x').map(|(w, h)| (w.parse().expect("a width"), h.parse().expect("a height"))).expect("WxH"));
+    gpu.scenes_at_most(size("most:").or(World::SCENE_DRAW_MAX));
+    WINDOW.set(size("window:").unwrap_or((1280, 720))).expect("it is set once");
+    tuning.gloom_color = number("color:", tuning.gloom_color);
     let mut world = World::new(seed, tuning);
     // `cases:1` only looks at each case's screen, as it is staged.
     if told("cases:").is_some() {
@@ -128,6 +131,21 @@ fn main() {
     // `crate:1` looks at the crate, as he gets more used to it, and at each of the four.
     if told("crate:").is_some() {
         world.case_on = false;
+        // `made:hook`, `made:onearm` and so on: with that body.
+        if let Some(made) = told("made:") {
+            use mole::rules::Slot;
+            let (slot, how) = match made.as_str() {
+                "onearm" => (Slot::Hand, 0),
+                "hook" => (Slot::Hand, 1),
+                "robot" => (Slot::Hand, 2),
+                "crutch" => (Slot::Legs, 0),
+                "peg" => (Slot::Legs, 1),
+                "legs" => (Slot::Legs, 2),
+                _ => panic!("no such body"),
+            };
+            (world.run.empty, world.run.stub) = ((how < 2).then_some(slot), how == 1);
+            world.run.parts = if how == 2 { vec![slot] } else { Vec::new() };
+        }
         for habit in 0..4 {
             world.man.put(mole::place::Place::Den, mole::night::CRATE + vec2(-0.1, 0.7), -1.57);
             world.run.habit = habit;
@@ -138,11 +156,11 @@ fn main() {
             picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_a{habit}.png", args[2]));
         }
         for vice in mole::rules::Vice::ALL {
-            world.man.begins(mole::man::Doing::Takes);
+            world.man.begins(mole::man::Doing::Takes { vice });
             world.enters(mole::night::Scene::Passes(mole::night::Passes::Has(vice)));
             for tick in 0..205 {
                 world.step(&Input::NONE, &mut Vec::new());
-                if [55, 100, 160].contains(&tick) || told("each:").is_some() && tick % 3 == 0 {
+                if [55, 70, 85, 100, 118, 125, 132, 160].contains(&tick) || told("each:").is_some() && tick % 3 == 0 {
                     picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_b{vice:?}{tick:03}.png", args[2]));
                 }
             }
@@ -186,6 +204,99 @@ fn main() {
                 if tick % 100 == 99 {
                     picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{k}{tick:03}.png", args[2]));
                 }
+            }
+        }
+        return;
+    }
+    // `round:1` looks round the den, as the mouse turns the view, and into the tunnel.
+    if told("round:").is_some() {
+        world.case_on = false;
+        world.run.dug = number("dug:", 0.0);
+        for k in 0..9 {
+            let at = if k == 8 { vec2(0.0, -0.9) } else { vec2(0.6, -3.0) };
+            world.man.put(mole::place::Place::Den, at, 0.0);
+            world.enters(mole::night::Scene::Free);
+            if k < 8 {
+                world.man.yaw += k as f32 * std::f32::consts::FRAC_PI_4;
+            }
+            for _ in 0..90 {
+                world.step(&Input::NONE, &mut Vec::new());
+            }
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{k}.png", args[2]));
+        }
+        return;
+    }
+    // `taught:1` looks at each thing that a newcomer is told, and at the ends of a run.
+    if told("taught:").is_some() {
+        use mole::night::{Card, Scene};
+        use mole::place::Place;
+        use mole::rules::End;
+        let fresh = world.clone();
+        let mut shoots = |mut world: World, name: &str, steps: i32| {
+            for _ in 0..steps {
+                world.step(&Input::NONE, &mut Vec::new());
+            }
+            picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{name}.png", args[2]));
+        };
+        for (k, name) in ["wrath", "tired", "crippled", "despair", "watch", "high", "quiet", "phones"].into_iter().enumerate() {
+            let mut world = fresh.clone();
+            world.case_on = false;
+            world.learns("tunnel");
+            world.enters(Scene::Free);
+            match k {
+                0 => {
+                    (world.run.wrath, world.run.anger, world.run.hours) = (1, 24, 0);
+                    world.enters(Scene::Sorry);
+                }
+                1 => {
+                    (world.run.exhausted, world.run.fatigue, world.run.hours) = (true, 24, 4);
+                    world.enters(Scene::Tired);
+                }
+                2 => (world.run.crippled, world.run.wounds) = (true, 24),
+                3 => (world.run.despair, world.run.gloom) = (true, 24),
+                4 => {
+                    let choice = world.tuning.cases[0].choices[0].clone();
+                    world.run.pending = vec![mole::rules::Later { case: "boy".into(), id: choice.id, night: 0, bad: 0.5, badly: choice.badly, well: choice.well, seen: None }];
+                }
+                5 => world.run.anger = 22,
+                7 => world.begins_phones(),
+                _ => {
+                    world.man.put(Place::Street, vec2(-3.2, 1.0), -1.6);
+                    world.learns("look");
+                    (world.run.anger, world.run.sus) = (10, 8);
+                }
+            }
+            if k == 7 {
+                world.kept.opened = false;
+            }
+            shoots(world, name, 150);
+        }
+        for end in [End::Found, End::Wrath, End::Despair, End::Dead, End::Stands] {
+            let mut world = fresh.clone();
+            world.cards(Card::End { end });
+            shoots(world, &format!("{end:?}"), 400);
+        }
+        return;
+    }
+    // `gloom:1` looks at the street and the den as his gloom fills, `color:0.3` with that much
+    // of the color left.
+    if told("gloom:").is_some() {
+        world.kept.opened = true;
+        world.case_on = false;
+        world.run.night = 2;
+        world.run.sus = 2;
+        world.folk = mole::street::regulars();
+        for (k, (place, at, yaw)) in [(mole::place::Place::Street, vec2(1.2, -13.0), -1.75), (mole::place::Place::Den, vec2(1.0, -2.2), 0.8)].into_iter().enumerate() {
+            for gloom in [10, 20, 24] {
+                world.run.gloom = gloom;
+                world.run.despair = gloom == 24;
+                world.run.anger = 8;
+                world.man.put(place, at, yaw);
+                world.enters(mole::night::Scene::Free);
+                for _ in 0..400 {
+                    world.step(&Input::NONE, &mut Vec::new());
+                }
+                picture(&world, &mut gpu, &device, &queue, assets, &format!("{}_{k}{gloom}.png", args[2]));
             }
         }
         return;
@@ -244,14 +355,18 @@ fn run_night(world: &World) -> i32 {
     world.run.night
 }
 
+/// The size of the window that the pictures are of.
+static WINDOW: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
+
 fn picture(world: &World, gpu: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, assets: &'static Assets, path: &str) {
+    let size = *WINDOW.get().expect("it is set");
     let mut d = DrawList::new();
     world.draw(&mut d);
     d.name_marks(&engine::buttons::Names::begin(World::ACTIONS, Device::Keyboard));
-    let d = d.scaled(8).unwrap_or_else(|| panic!("no window can enlarge {:?}", d.first_unscaled().map(|command| &command.op)));
+    let d = d.scaled(size.0 * 4 / World::CANVAS_SIZE.0).unwrap_or_else(|| panic!("no window can enlarge {:?}", d.first_unscaled().map(|command| &command.op)));
     let parts = split(&d).unwrap_or_else(|why| panic!("the CPU draws it: {why}"));
     let mut encoder = device.create_command_encoder(&Default::default());
-    gpu.draw(&mut encoder, &parts, assets, (1280, 720), (1280, 720), 4);
+    gpu.draw(&mut encoder, &parts, assets, size, size, 4);
     queue.submit([encoder.finish()]);
     gpu.read_back().expect("a frame was drawn").write_png(path, 1).expect("the picture is written");
 }

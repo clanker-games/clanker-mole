@@ -15,6 +15,12 @@ hurry = 3.0
 # How long he holds a button before it is pressed, in seconds: time to let go of it.
 hold = 0.85
 
+# How loud the rain and the street's music are: 0 is silent, 1 as they were made, 2 the most.
+rain = 0.5
+music = 0.5
+# How much of its color the picture keeps when gloom is full: 0 is black and white, 1 all of it.
+gloom_color = 0.65
+
 # Where a new game begins: "push", as a player does, or "night", on the first night.
 begin = "push"
 # Where the bars and their numbers show: "always", or "home", in his den alone. What
@@ -23,6 +29,9 @@ bars = "home"
 # How a choice says what it costs: "plain", with its numbers, "blurred", with a mark or two or three, or
 # "hidden", with its hours alone.
 costs = "plain"
+# How often the game explains itself: "once", each thing the first time it matters, "always", all of
+# it again in every run, or "never". In the shipped game a row of the menu brings it all back.
+teach = "once"
 
 # The rules, as the plan's scripted runs have them ("FINAL VERSION" of sim.py), and the
 # start of first_playable.py. `tests/rules.rs` replays nights of those runs, so a number

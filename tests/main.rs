@@ -3,9 +3,11 @@
 //! the threads, where a program a file would run one after another.
 
 mod dependencies;
+mod menu;
 mod places;
 mod player;
 mod plays;
 mod rules;
+mod teach;
 mod walks;
 mod world;
