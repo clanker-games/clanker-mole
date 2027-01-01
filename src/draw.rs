@@ -67,7 +67,7 @@ pub fn stand(d: &mut DrawList, name: &str, at: Vec3, faces: f32) {
     put(d, name, at * M, Turn3::about_z(faces));
 }
 
-fn pieces(d: &mut DrawList, all: &[Piece]) {
+pub(crate) fn pieces(d: &mut DrawList, all: &[Piece]) {
     for piece in all {
         let mut solid = d.solid(piece.name, vec(piece.at));
         if !piece.surface.is_empty() {
@@ -90,7 +90,7 @@ const fn vec([x, y, z]: [f32; 3]) -> Vec3 {
     vec3(x, y, z)
 }
 
-fn lamps(d: &mut DrawList, all: &[Bulb], mood: Mood, gone: f32, tick: u32) {
+pub(crate) fn lamps(d: &mut DrawList, all: &[Bulb], mood: Mood, gone: f32, tick: u32) {
     for (k, bulb) in all.iter().enumerate() {
         let color = Color::rgb(bulb.color[0], bulb.color[1], bulb.color[2]);
         // Some of them have a bad wire.
@@ -103,7 +103,7 @@ fn lamps(d: &mut DrawList, all: &[Bulb], mood: Mood, gone: f32, tick: u32) {
     }
 }
 
-fn light(d: &mut DrawList, camera: Camera3, place: Place, mood: Mood, gone: f32) {
+pub(crate) fn light(d: &mut DrawList, camera: Camera3, place: Place, mood: Mood, gone: f32) {
     let red = |color: Color, by: f32| Color::rgba((f32::from(color.r) + 40.0 * by * mood.wounds) as u8, color.g, color.b, color.a);
     let gray = |color: Color| grayer(color, mood.gloom * gone);
     match place {
@@ -124,7 +124,7 @@ fn light(d: &mut DrawList, camera: Camera3, place: Place, mood: Mood, gone: f32)
     };
 }
 
-fn finish(d: &mut DrawList, place: Place, mood: Mood, gone: f32) {
+pub(crate) fn finish(d: &mut DrawList, place: Place, mood: Mood, gone: f32) {
     let mixed = |a: f32, b: f32, by: f32| a + (b - a) * by;
     let (contrast, light, dark) = match place {
         Place::Street => (1.09, Color::rgba(240, 214, 160, 24), Color::rgba(12, 22, 20, 44)),
@@ -148,7 +148,7 @@ pub fn hash(n: u32) -> f32 {
 }
 
 /// Rain round the eye: each drop falls through a box that goes with it.
-fn rain(d: &mut DrawList, camera: Camera3, tick: u32) {
+pub(crate) fn rain(d: &mut DrawList, camera: Camera3, tick: u32) {
     let ahead = (camera.at - camera.from).ground().normalized();
     let from = camera.from * (1.0 / M);
     let middle = from.ground() + ahead * 8.0;
@@ -211,7 +211,7 @@ const LODGER: [&[&str]; 15] = [
     &["lodger_foot_r"],
 ];
 
-fn blot(d: &mut DrawList, feet: Vec3) {
+pub(crate) fn blot(d: &mut DrawList, feet: Vec3) {
     put(d, "blot", feet, Turn3::NONE);
 }
 

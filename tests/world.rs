@@ -37,7 +37,7 @@ fn screen(world: &World) -> String {
 }
 
 /// What is wrong with the lines on a picture: one goes off it, or lies on another.
-fn faults(lines: &[Line]) -> Option<String> {
+pub fn faults(lines: &[Line]) -> Option<String> {
     let (w, h) = (World::CANVAS_SIZE.0 as f32, World::CANVAS_SIZE.1 as f32);
     for (k, line) in lines.iter().enumerate() {
         let on = line.on;

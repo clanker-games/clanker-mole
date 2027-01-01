@@ -16,6 +16,10 @@ name = "play"
 test = false
 
 [[bin]]
+name = "fight"
+test = false
+
+[[bin]]
 name = "player"
 test = false
 

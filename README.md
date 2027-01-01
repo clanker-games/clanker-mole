@@ -22,6 +22,8 @@ cargo play
 
 The game saves as each night begins.
 
+`cargo fight` opens the fight test instead: one street, two men, and the view behind your shoulder. [docs/fight.md](docs/fight.md) has its buttons.
+
 ## Your own music
 
 The street plays `assets/music_street.wav`, round and round, and the den has none. Put a track of your own there under the same name: a WAV, of any length and rate, in stereo or not, though it is played as one channel. It goes on from its end to its start with no rest, so cut it where it may. An MP3 or an OGG has to be made a WAV first, with Audacity or `ffmpeg -i song.mp3 music_street.wav`. How loud it is, and the rain, are `music` and `rain` in `tuning.toml`. Name the track and its license in `CREDITS.txt`. `python scripts/music.py` brings the game's own back.

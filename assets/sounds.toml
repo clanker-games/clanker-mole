@@ -488,3 +488,253 @@ kind = "modes"
 hz = 220
 modes = [[0.5, 0.5, 1.8], [1.0, 0.8, 1.4], [1.19, 0.5, 1.1], [1.5, 0.3, 0.8], [2.0, 0.4, 0.6]]
 notes = [[0.0, 220, 1.0], [1.5, 220, 0.8]]
+
+# ---- the fight test
+
+[springs]
+energy = -33
+vary = 0.8
+[[springs.layer]]
+preset = "whoosh"
+pitch = 0.8
+level = 0.6
+[[springs.layer]]
+kind = "noise"
+filter = "band"
+hz = 900
+at = 0.24
+attack = 0.01
+decay = 0.07
+level = 0.5
+
+# No breath for it.
+[gasp]
+energy = -32
+[[gasp.layer]]
+kind = "noise"
+filter = "band"
+hz = [500, 1300]
+attack = 0.08
+decay = 0.16
+level = 0.6
+
+[claws_in]
+energy = -25
+vary = 1.0
+[[claws_in.layer]]
+preset = "body_hit"
+pitch = 1.25
+[[claws_in.layer]]
+kind = "noise"
+filter = "band"
+hz = [2400, 900]
+attack = 0.004
+decay = 0.07
+level = 0.5
+
+[rips]
+energy = -21
+vary = 0.6
+[[rips.layer]]
+preset = "body_hit"
+pitch = 0.75
+[[rips.layer]]
+kind = "noise"
+filter = "band"
+hz = [3000, 500]
+attack = 0.01
+decay = 0.2
+level = 0.7
+[[rips.layer]]
+kind = "thump"
+hz = [95, 42]
+decay = 0.16
+level = 0.8
+
+# Claws on a raised arm and what it holds.
+[guarded]
+energy = -28
+vary = 1.0
+[[guarded.layer]]
+preset = "knock"
+pitch = 1.25
+[[guarded.layer]]
+kind = "modes"
+hz = 880
+modes = [[1.0, 0.4, 0.05], [2.4, 0.3, 0.035], [4.1, 0.15, 0.02]]
+level = 0.5
+
+# One that no block stops: lower, and it grows.
+[wind_red]
+energy = -25
+[[wind_red.layer]]
+preset = "inrush"
+pitch = 0.6
+stretch = 0.9
+[[wind_red.layer]]
+kind = "modes"
+hz = 104
+modes = [[1.0, 0.8, 0.5], [1.06, 0.7, 0.5], [2.0, 0.3, 0.35]]
+attack = 0.14
+level = 0.8
+
+# A block at the last moment.
+[clang]
+energy = -22
+[[clang.layer]]
+preset = "knock"
+pitch = 1.1
+[[clang.layer]]
+kind = "modes"
+hz = 620
+modes = [[1.0, 0.7, 0.5], [2.32, 0.5, 0.36], [3.85, 0.35, 0.24], [5.9, 0.2, 0.14]]
+
+[broken]
+energy = -27
+[[broken.layer]]
+kind = "thump"
+hz = [90, 44]
+decay = 0.14
+[[broken.layer]]
+preset = "crack"
+pitch = 0.7
+[[broken.layer]]
+preset = "body_hit"
+pitch = 0.7
+at = 0.03
+
+[slips]
+energy = -30
+[[slips.layer]]
+preset = "whoosh"
+pitch = 1.7
+[[slips.layer]]
+kind = "modes"
+hz = 1320
+modes = [[1.0, 0.4, 0.22], [1.5, 0.25, 0.16]]
+attack = 0.01
+level = 0.35
+
+[grabs]
+energy = -28
+[[grabs.layer]]
+preset = "thud"
+pitch = 1.3
+[[grabs.layer]]
+kind = "noise"
+filter = "band"
+hz = 1100
+attack = 0.01
+hold = 0.04
+decay = 0.09
+level = 0.5
+
+[throws]
+energy = -29
+vary = 0.6
+[[throws.layer]]
+preset = "whoosh"
+pitch = 0.65
+stretch = 1.3
+
+# The hook has him, and he comes.
+[yanks]
+energy = -23
+[[yanks.layer]]
+preset = "knock"
+pitch = 1.6
+[[yanks.layer]]
+kind = "modes"
+hz = 1480
+modes = [[1.0, 0.4, 0.09], [2.7, 0.3, 0.05]]
+level = 0.5
+[[yanks.layer]]
+preset = "body_hit"
+pitch = 0.9
+at = 0.05
+
+# The metal hand is drawn back: a spring that is wound.
+[draws]
+energy = -31
+[[draws.layer]]
+kind = "modes"
+hz = 210
+modes = [[1.0, 0.5, 0.03], [3.1, 0.4, 0.02]]
+notes = [[0.0, 210], [0.07, 224], [0.14, 238], [0.21, 252], [0.28, 268], [0.35, 284], [0.42, 300], [0.5, 318], [0.58, 336], [0.67, 356], [0.77, 376], [0.88, 400]]
+
+[fist]
+energy = -19
+vary = 0.5
+[[fist.layer]]
+preset = "body_hit"
+pitch = 0.6
+[[fist.layer]]
+kind = "thump"
+hz = [80, 34]
+decay = 0.22
+[[fist.layer]]
+kind = "modes"
+hz = 340
+modes = [[1.0, 0.5, 0.2], [2.6, 0.3, 0.12], [4.3, 0.2, 0.07]]
+level = 0.45
+
+[slams]
+energy = -22
+vary = 0.8
+[[slams.layer]]
+preset = "thud"
+pitch = 0.65
+[[slams.layer]]
+kind = "thump"
+hz = [74, 36]
+decay = 0.15
+
+[crate]
+energy = -25
+vary = 0.6
+[[crate.layer]]
+kind = "thump"
+hz = [84, 42]
+decay = 0.12
+[[crate.layer]]
+preset = "crack"
+pitch = 0.8
+[[crate.layer]]
+preset = "crack"
+pitch = 1.15
+at = 0.05
+level = 0.7
+[[crate.layer]]
+preset = "knock"
+pitch = 0.9
+at = 0.16
+level = 0.5
+[[crate.layer]]
+preset = "knock"
+pitch = 1.4
+at = 0.27
+level = 0.35
+
+# A pipe or a baton on the cobbles.
+[drops]
+energy = -28
+vary = 1.0
+[[drops.layer]]
+kind = "modes"
+hz = 940
+modes = [[1.0, 0.5, 0.22], [2.1, 0.4, 0.15], [3.6, 0.25, 0.08]]
+
+[bursts]
+energy = -22
+[[bursts.layer]]
+preset = "thud"
+pitch = 0.6
+[[bursts.layer]]
+preset = "drag"
+pitch = 0.9
+level = 0.8
+[[bursts.layer]]
+preset = "crack"
+pitch = 0.6
+at = 0.02
+level = 0.5

@@ -12,6 +12,7 @@ use engine::buttons::{Align, LOOK, Letters, Look};
 use engine::prelude::*;
 
 use crate::World;
+use crate::fight::Fight;
 
 mod courier;
 
@@ -209,7 +210,9 @@ const PAD: f32 = 3.0;
 /// How wide the key of a button is: the same on a keyboard as on a gamepad, so what
 /// follows it stands well. One letter's is no narrower than it is high.
 fn key_wide(mark: &str) -> f32 {
-    let name = |device| ON_KEYS.face.width(buttons::Names::begin(World::ACTIONS, device).named(mark).trim(), ON_KEYS.size);
+    // The fight test has actions of its own, and the same names for those they share.
+    let actions = if World::ACTIONS.iter().any(|action| mark.trim_matches(['{', '}']) == action.name) { World::ACTIONS } else { Fight::ACTIONS };
+    let name = |device| ON_KEYS.face.width(buttons::Names::begin(actions, device).named(mark).trim(), ON_KEYS.size);
     Device::ALL.into_iter().map(name).fold(12.0 - PAD * 2.0, f32::max).ceil() + PAD * 2.0
 }
 

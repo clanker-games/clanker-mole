@@ -1,0 +1,322 @@
+# The numbers of the fight test, `cargo fight`. It reads this file again as it is saved, so
+# change one and go on fighting. Times are in seconds, lengths in meters, harm to him in
+# points of his wounds, of which 24 kill him, and harm to them in points of their health.
+
+# How far the view turns for each count of the mouse, in radians, and how wide it is.
+look_speed = 0.0024
+view_angle = 0.92
+rain = 0.4
+music = 0.4
+gloom_color = 0.65
+# Whether a small bar over each of them says how much he can still take, once he is hurt.
+health = true
+# How hard the picture shakes and how long it stops at a hit: 0 is not at all.
+shake = 1.0
+stops = 1.0
+
+# How a try begins. Tab, or Y on a gamepad, changes it as you play.
+[begin]
+# "hand", "hook" or "metal".
+arm = "hand"
+# "both", "thug", the big one with a pipe, or "guard", the quick one with a baton.
+who = "both"
+anger = 6.0
+wounds = 0.0
+fatigue = 4.0
+gloom = 6.0
+# Whether the bars move as he fights. Wounds always do.
+moves = true
+# How much of their harm he takes: 1 is all of it. The card has 0.65, 1 and 1.4.
+hard = 1.0
+
+[eye]
+# How far behind him, how much further when they are apart, how high, and how far to his right.
+back = 3.5
+wider = 0.9
+high = 1.95
+aside = 0.72
+# How far to the right of him one alone is kept in the picture, in radians.
+beside = 0.28
+# How fast the view turns by itself to keep them in sight, in radians a second, and how long
+# after your own hand it waits with that. 0 leaves it all to you.
+helps = 1.2
+lets = 0.7
+
+[him]
+pace = 2.7
+hurry = 4.3
+blocking = 1.25
+# How far his claws go, and how far he goes after one who is further off.
+reach = 1.45
+lunge = 0.95
+# For the blow that answers an opening: how long the opening lasts.
+edge = 1.0
+rip = { lands = 0.2, next = 0.5, ends = 0.62, harm = 17.0, breath = 0.0 }
+# A dodge: how far, how long, how much of it nothing hits him, and the breath it takes.
+dodge = 2.3
+dodge_time = 0.44
+dodge_safe = 0.3
+dodge_breath = 17.0
+# How late a block has to be to throw a man open, and how long he must have had it down before.
+perfect = 0.17
+perfect_rest = 0.3
+# Breath a blocked blow takes for each point of its harm, and the share of it that gets through.
+block_breath = 6.0
+leak = 0.08
+broken = 0.95
+hurt = 0.42
+rebound = 0.46
+# Breath: all of it, how much comes back a second, after how long, and from where he can go on
+# when he had none left.
+breath = 100.0
+breath_back = 34.0
+breath_rest = 0.45
+winded = 28.0
+# How long a press is kept for the moment he can do it.
+keeps = 0.28
+
+# His claws, one after the other: when each lands, when the next may begin, when it is over.
+[[him.claws]]
+lands = 0.17
+next = 0.3
+ends = 0.5
+harm = 5.0
+breath = 9.0
+[[him.claws]]
+lands = 0.16
+next = 0.3
+ends = 0.5
+harm = 5.0
+breath = 9.0
+[[him.claws]]
+lands = 0.27
+next = 0.6
+ends = 0.72
+harm = 9.0
+breath = 14.0
+
+# What a full bar does, good and bad; half a bar does half of it.
+[bars]
+full = 24.0
+# Anger: harder blows, but more gets through a block, and a perfect block has to be later.
+anger_harm = 0.5
+anger_leak = 0.45
+anger_late = 0.45
+# From this share of it on, a light blow doesn't stop a swing of his own.
+anger_steady = 0.7
+# What it goes up by for each point of harm he takes, for each blow of his that lands, and down
+# for a perfect block, and in a second when nobody hits anyone.
+anger_struck = 0.5
+anger_strikes = 0.35
+anger_perfect = 2.0
+anger_cools = 0.25
+# Full, he is in wrath for so long: he can't block, nothing stops him, and he hits so much harder.
+wrath = 8.0
+wrath_harm = 0.4
+wrath_ends = 9.0
+# Wounds: the moment for a perfect block is longer, and the blow after it is harder. But he is slower.
+wounds_edge = 0.5
+wounds_harm = 0.6
+wounds_slow = 0.25
+# Fatigue: he throws his dead weight behind a throw, a pull or the fist. But he has less breath
+# and dodges less far.
+fatigue_weight = 0.5
+fatigue_breath = 0.5
+fatigue_dodge = 0.3
+# What it goes up by when he runs out of breath.
+fatigue_winded = 1.0
+# Gloom: a blow hardly stops him, since he hardly cares. But his breath comes back slower.
+gloom_numb = 0.6
+gloom_breath = 0.45
+
+# His own hand: takes a man by the collar. Claw him, hide behind him, or throw him.
+[hand]
+lands = 0.22
+ends = 0.56
+reach = 1.55
+breath = 16.0
+fatigue = 0.5
+pace = 1.5
+rips = 2
+rip_harm = 9.0
+# How fast he throws a man, in meters a second.
+throw = 6.4
+# How long a man who was held knows better.
+wise = 5.0
+
+# The hook: long, catches a weapon and tears it away, and pulls a man where the stick points.
+# It can't hold anyone, and blocks worse.
+[hook]
+lands = 0.27
+ends = 0.7
+reach = 2.6
+breath = 18.0
+fatigue = 0.5
+harm = 9.0
+pull = 5.2
+open = 1.25
+leak = 0.08
+
+# The metal hand: hold the button to draw it back. It goes through a guard, and nothing stops it.
+# A perfect block with it crushes what he was hit with. It is heavy.
+[metal]
+least = 0.38
+full = 1.0
+most = 1.8
+lands = 0.11
+ends = 0.66
+reach = 1.75
+breath = 26.0
+fatigue = 1.0
+harm = 14.0
+harm_full = 27.0
+throw = 6.0
+# The share of the harm he takes while it is drawn back, and of a dodge that is left.
+takes = 0.7
+dodge = 0.88
+
+# Under the street, and up again with a man's legs.
+[under]
+sinks = 0.46
+most = 2.4
+pace = 4.6
+reach = 1.15
+breath = 35.0
+fatigue = 4.0
+# From this fatigue on he can't.
+tired = 20.0
+harm = 10.0
+stuck = 2.7
+
+[turns]
+# The seconds until the first blow, and between one and the next, and when only one is left.
+first = 1.2
+least = 0.5
+most = 1.15
+alone = 0.75
+# How long the other one holds back when a perfect block or a dodge has opened the first, so
+# that there is time to answer it.
+rests = 0.95
+# How long one waits who isn't in the picture, and how much slower he draws back then.
+unseen = 1.8
+unseen_slow = 1.3
+# What a wall does to one who is thrown at it, or runs into it, and how long he is open then; what
+# the street does, and a crate that breaks under him; and how long he lies.
+slam = 20.0
+slam_open = 1.4
+falls = 7.0
+crash = 26.0
+lies = 0.55
+
+# The big one, with a pipe. Nothing light stops him once he has begun.
+[thug]
+health = 220.0
+pace = 1.5
+chase = 3.1
+ring = 2.9
+# How likely he covers when he sees claws come, for how long, and how likely he answers a blow
+# that met his guard.
+covers = 0.3
+covers_time = 0.75
+answers = 0.5
+# How many blows in a row he takes before he has had enough.
+patience = 3
+tough = true
+reels = 0.4
+open = 1.35
+held = 1.7
+weight = 1.0
+
+[[thug.blows]]
+kind = "swing"
+often = 1.0
+winds = 0.62
+lands = 0.13
+ends = 0.68
+reach = 1.85
+far = 0.55
+harm = 5.2
+red = false
+
+[[thug.blows]]
+kind = "overhead"
+often = 0.7
+winds = 0.92
+lands = 0.15
+ends = 1.15
+reach = 1.95
+far = 0.5
+harm = 9.1
+red = true
+
+[[thug.blows]]
+kind = "barge"
+often = 0.6
+winds = 0.6
+lands = 0.7
+ends = 1.2
+reach = 0.95
+far = 4.6
+harm = 6.5
+red = true
+
+# The quick one, with a baton. He covers, and answers.
+[guard]
+health = 180.0
+pace = 1.8
+chase = 3.5
+ring = 2.6
+covers = 0.72
+covers_time = 0.85
+answers = 0.9
+patience = 2
+tough = false
+reels = 0.4
+open = 1.25
+held = 2.2
+weight = 0.85
+
+[[guard.blows]]
+kind = "chop"
+often = 1.0
+winds = 0.42
+lands = 0.1
+ends = 0.5
+reach = 1.6
+far = 0.55
+harm = 3.2
+red = false
+
+[[guard.blows]]
+kind = "chop"
+often = 0.9
+winds = 0.48
+lands = 0.1
+ends = 0.2
+reach = 1.6
+far = 0.5
+harm = 3.2
+red = false
+then = 2
+
+[[guard.blows]]
+kind = "back"
+often = 0.0
+winds = 0.3
+lands = 0.11
+ends = 0.62
+reach = 1.65
+far = 0.5
+harm = 3.9
+red = false
+
+[[guard.blows]]
+kind = "kick"
+often = 0.55
+winds = 0.62
+lands = 0.12
+ends = 0.72
+reach = 1.45
+far = 0.6
+harm = 5.2
+red = true

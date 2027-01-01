@@ -11,6 +11,7 @@ pub mod brawl;
 pub mod calls;
 pub mod den;
 pub mod draw;
+pub mod fight;
 pub mod flesh;
 pub mod folk;
 pub mod hud;

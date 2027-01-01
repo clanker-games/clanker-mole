@@ -3,6 +3,9 @@
 //! use them; a change to a move is made there first.
 #![allow(dead_code)]
 
+/// What the fight adds to them: this game's own, and not the mole man folder's.
+pub mod fight;
+
 use engine::people::*;
 use engine::{Turn3, Vec3, trig, vec3};
 
