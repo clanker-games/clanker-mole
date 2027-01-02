@@ -66,10 +66,9 @@ hold = 7.2
 decay = 0.05
 level = 0.7
 
-# His own blood, as he gets angry.
 [blood]
 loop = 1.0
-energy = -20
+energy = -25
 [[blood.layer]]
 kind = "thump"
 hz = [70, 44]
@@ -96,74 +95,139 @@ modes = [[1, 0.4, 10], [3, 0.2, 10], [5, 0.15, 10]]
 hold = 2.3
 level = 0.5
 
-# People talking low, no word of it to be made out.
 [talk]
-loop = 5.0
+loop = 10.0
 energy = -24
 [[talk.layer]]
 kind = "modes"
 hz = 118
 modes = [[1, 0.7, 0.07], [2, 0.55, 0.06], [3, 0.3, 0.05], [5, 0.4, 0.045], [6, 0.2, 0.03]]
 attack = 0.025
-notes = [[0.0, 118], [0.15, 126], [0.33, 110, 0.8], [0.49, 122], [0.62, 104, 0.6], [1.3, 131], [1.44, 119, 0.8], [1.63, 125], [1.8, 107, 0.6], [2.9, 115], [3.04, 122], [3.2, 128, 0.8], [3.33, 112], [3.52, 100, 0.6]]
+notes = [[0.0, 118], [0.15, 126], [0.33, 110, 0.8], [0.49, 122], [0.62, 104, 0.6], [1.3, 131], [1.44, 119, 0.8], [1.63, 125], [1.8, 107, 0.6], [2.9, 115], [3.04, 122], [3.2, 128, 0.8], [3.33, 112], [3.52, 100, 0.6], [5.45, 124], [5.58, 116, 0.7], [5.84, 108, 0.6], [6.9, 120], [7.02, 129], [7.21, 121, 0.8], [7.3, 113], [7.53, 117, 0.7], [7.69, 101, 0.5], [8.95, 127], [9.17, 110, 0.6]]
 [[talk.layer]]
 kind = "modes"
 hz = 205
 modes = [[1, 0.6, 0.06], [2, 0.5, 0.05], [4, 0.35, 0.04], [5, 0.2, 0.03]]
 attack = 0.025
 level = 0.7
-notes = [[0.85, 205], [0.98, 220], [1.12, 190, 0.7], [2.1, 214], [2.26, 226], [2.4, 199], [2.55, 184, 0.6], [3.9, 210], [4.05, 222], [4.2, 196], [4.33, 180, 0.6]]
+notes = [[0.85, 205], [0.98, 220], [1.12, 190, 0.7], [2.1, 214], [2.26, 226], [2.4, 199], [2.55, 184, 0.6], [3.9, 210], [4.05, 222], [4.2, 196], [4.33, 180, 0.6], [4.8, 217], [4.91, 203, 0.7], [6.12, 208], [6.31, 224], [6.42, 211, 0.8], [6.6, 187, 0.6], [8.0, 219], [8.16, 206], [8.29, 196, 0.8], [8.52, 182, 0.5]]
 
-# The little motor that turns a camera.
 [servo]
-loop = 1.0
-blend = 0.2
-energy = -34
+loop = 1.5
+blend = 0.3
+energy = -38
 [[servo.layer]]
 kind = "modes"
-hz = 460
-modes = [[1, 0.5, 10], [2, 0.3, 10], [3.01, 0.25, 10]]
-hold = 1.3
+hz = 184
+modes = [[1, 0.4, 10], [2, 0.3, 10], [3.01, 0.12, 10]]
+hold = 1.9
+level = 0.1
 [[servo.layer]]
 kind = "noise"
 filter = "band"
-hz = 1700
+hz = 640
+q = 1.5
 attack = 0.01
-hold = 1.3
+hold = 1.9
 decay = 0.02
-level = 0.12
+level = 0.5
 
 # ---- him
 
-[step]
-energy = -36
+# His feet, `src/steps.rs`. A boot on wet stone: the heel, a dull blow and no note, and a tenth
+# of a second later the ball of the foot, softer, with leather and grit under it. Most of it lies
+# from 180 to 1,400 Hz, as in recorded steps on stone; the steps before these had a boom under
+# 90 and a hiss over 2,800, and next to nothing between. Left and right differ.
+[step_left]
+energy = -38
 vary = 1.0
-[[step.layer]]
-kind = "thump"
-hz = [120, 70]
-decay = 0.022
-level = 0.5
-[[step.layer]]
-kind = "noise"
-filter = "band"
-hz = 1800
-decay = 0.02
-level = 0.25
+layer = [
+  { kind = "noise", filter = "low", hz = 620, q = 1.0, decay = 0.010 },
+  { kind = "noise", filter = "band", hz = 1000, q = 1.0, decay = 0.005, level = 0.2 },
+  { kind = "modes", hz = 236, modes = [[1.0, 0.5, 0.010], [1.43, 0.6, 0.010], [1.96, 0.6, 0.009], [2.77, 0.5, 0.007], [3.7, 0.3, 0.005]], level = 0.1 },
+  { kind = "thump", hz = [125, 84], decay = 0.02, level = 0.05 },
+  { kind = "noise", at = 0.084, filter = "low", hz = [620, 420], sweep = 0.04, q = 0.9, attack = 0.005, decay = 0.015, level = 0.32 },
+  { kind = "noise", at = 0.07, filter = "band", hz = [1300, 800], sweep = 0.05, q = 1.0, attack = 0.015, decay = 0.022, level = 0.05 },
+]
 
-[wet_step]
+[step_right]
+energy = -36.8
+vary = 1.0
+seed = 1
+layer = [
+  { kind = "noise", filter = "low", hz = 560, q = 1.0, decay = 0.011 },
+  { kind = "noise", filter = "band", hz = 900, q = 1.0, decay = 0.005, level = 0.22 },
+  { kind = "modes", hz = 218, modes = [[1.0, 0.5, 0.011], [1.5, 0.6, 0.010], [2.11, 0.6, 0.009], [2.9, 0.5, 0.007], [3.9, 0.3, 0.005]], level = 0.1 },
+  { kind = "thump", hz = [118, 80], decay = 0.02, level = 0.05 },
+  { kind = "noise", at = 0.1, filter = "low", hz = [580, 400], sweep = 0.04, q = 0.9, attack = 0.005, decay = 0.017, level = 0.32 },
+  { kind = "noise", at = 0.084, filter = "band", hz = [1200, 750], sweep = 0.05, q = 1.0, attack = 0.015, decay = 0.024, level = 0.05 },
+]
+
+# At a run the whole foot comes down nearly at once, and harder.
+[run_left]
 energy = -35
 vary = 1.0
-[[wet_step.layer]]
-kind = "thump"
-hz = [110, 66]
-decay = 0.022
-level = 0.4
-[[wet_step.layer]]
-kind = "noise"
-filter = "high"
-hz = 2200
-decay = 0.035
-level = 0.3
+layer = [
+  { kind = "noise", filter = "low", hz = 580, q = 1.0, decay = 0.014 },
+  { kind = "noise", filter = "band", hz = 1000, q = 1.0, decay = 0.007, level = 0.22 },
+  { kind = "modes", hz = 211, modes = [[1.0, 0.5, 0.012], [1.47, 0.6, 0.011], [2.05, 0.6, 0.010], [2.9, 0.5, 0.007], [3.9, 0.3, 0.005]], level = 0.1 },
+  { kind = "thump", hz = [118, 76], decay = 0.024, level = 0.06 },
+  { kind = "noise", at = 0.05, filter = "low", hz = [760, 460], sweep = 0.05, q = 0.9, attack = 0.008, decay = 0.02, level = 0.3 },
+]
+
+[run_right]
+energy = -34
+vary = 1.0
+seed = 1
+layer = [
+  { kind = "noise", filter = "low", hz = 540, q = 1.0, decay = 0.015 },
+  { kind = "noise", filter = "band", hz = 920, q = 1.0, decay = 0.007, level = 0.24 },
+  { kind = "modes", hz = 198, modes = [[1.0, 0.5, 0.012], [1.53, 0.6, 0.011], [2.16, 0.6, 0.010], [3.0, 0.5, 0.007], [4.1, 0.3, 0.005]], level = 0.1 },
+  { kind = "thump", hz = [112, 74], decay = 0.024, level = 0.06 },
+  { kind = "noise", at = 0.059, filter = "low", hz = [700, 430], sweep = 0.05, q = 0.9, attack = 0.008, decay = 0.022, level = 0.3 },
+]
+
+# The trodden mud of his den and his tunnel: no heel to be heard, and it gives under him.
+[earth_left]
+energy = -36
+vary = 1.0
+layer = [
+  { kind = "noise", filter = "low", hz = 360, attack = 0.005, decay = 0.018 },
+  { kind = "thump", hz = [112, 74], decay = 0.022, level = 0.02 },
+  { kind = "noise", at = 0.012, filter = "band", hz = [800, 520], sweep = 0.06, q = 1.0, attack = 0.014, decay = 0.03, level = 0.11 },
+  { kind = "noise", at = 0.095, filter = "low", hz = [440, 320], sweep = 0.05, attack = 0.014, decay = 0.026, level = 0.42 },
+]
+
+[earth_right]
+energy = -36
+vary = 1.0
+seed = 1
+layer = [
+  { kind = "noise", filter = "low", hz = 330, attack = 0.006, decay = 0.02 },
+  { kind = "thump", hz = [106, 72], decay = 0.022, level = 0.03 },
+  { kind = "noise", at = 0.016, filter = "band", hz = [740, 480], sweep = 0.06, q = 1.0, attack = 0.016, decay = 0.034, level = 0.12 },
+  { kind = "noise", at = 0.112, filter = "low", hz = [420, 300], sweep = 0.05, attack = 0.014, decay = 0.028, level = 0.42 },
+]
+
+# A foot that is set a little to a side, as he stands up to somebody.
+[scuff]
+energy = -46
+vary = 1.0
+layer = [
+  { kind = "noise", filter = "band", hz = [620, 400], sweep = 0.05, q = 1.0, attack = 0.014, decay = 0.026, level = 0.4 },
+  { kind = "noise", at = 0.045, filter = "low", hz = 420, attack = 0.004, decay = 0.014, level = 0.8 },
+]
+
+# Theirs, in the fight: heavier boots, lower than his and quieter.
+[their_step]
+energy = -40
+vary = 1.0
+layer = [
+  { kind = "noise", filter = "low", hz = 430, q = 1.0, decay = 0.014 },
+  { kind = "modes", hz = 176, modes = [[1.0, 0.5, 0.012], [1.46, 0.6, 0.011], [2.2, 0.6, 0.010], [3.1, 0.5, 0.007]], level = 0.1 },
+  { kind = "thump", hz = [104, 70], decay = 0.024, level = 0.05 },
+  { kind = "noise", at = 0.072, filter = "low", hz = [500, 340], sweep = 0.04, q = 0.9, attack = 0.006, decay = 0.02, level = 0.3 },
+]
 
 [rung]
 preset = "knock"
@@ -182,18 +246,18 @@ at = 0.12
 level = 0.7
 
 [claws]
-energy = -24
+energy = -28
 [[claws.layer]]
 preset = "whoosh"
-pitch = 1.4
+pitch = 1.1
 [[claws.layer]]
 kind = "noise"
 filter = "band"
-hz = [2600, 700]
+hz = [1700, 520]
 at = 0.16
 attack = 0.02
-decay = 0.12
-level = 0.6
+decay = 0.11
+level = 0.5
 
 # ---- the gauge and the buttons
 
@@ -243,17 +307,12 @@ hz = [150, 110]
 decay = 0.03
 
 [key]
-energy = -44
-vary = 0.8
-[[key.layer]]
-kind = "noise"
-filter = "band"
-hz = 2100
-decay = 0.006
-[[key.layer]]
-kind = "modes"
-hz = 420
-modes = [[1.0, 0.4, 0.012], [2.7, 0.3, 0.008]]
+energy = -46
+vary = 1.0
+layer = [
+  { kind = "noise", filter = "low", hz = 700, q = 0.9, decay = 0.008 },
+  { kind = "noise", filter = "band", hz = 1500, decay = 0.003, level = 0.25 },
+]
 
 # ---- what helps now
 
@@ -357,23 +416,21 @@ at = 0.22
 pitch = 0.5
 level = 0.8
 
-# The Works' phone: two steel bells and a hammer between them.
 [phone]
-energy = -24
+energy = -30
 [[phone.layer]]
 kind = "modes"
-hz = 1240
-modes = [[1.0, 0.5, 0.16], [1.49, 0.4, 0.12], [2.76, 0.25, 0.06]]
-notes = [[0.0, 1240], [0.06, 1390], [0.12, 1240], [0.18, 1390], [0.24, 1240], [0.3, 1390], [0.36, 1240], [0.42, 1390], [0.48, 1240], [0.54, 1390], [0.6, 1240], [0.66, 1390], [0.72, 1240], [0.78, 1390], [0.84, 1240], [0.9, 1390]]
+hz = 1060
+modes = [[1.0, 0.5, 0.15], [1.49, 0.3, 0.1], [2.76, 0.1, 0.04]]
+notes = [[0.0, 1060], [0.065, 1330], [0.13, 1060], [0.195, 1330], [0.26, 1060], [0.325, 1330], [0.39, 1060], [0.455, 1330], [0.52, 1060], [0.585, 1330], [0.65, 1060], [0.715, 1330], [0.78, 1060], [0.845, 1330]]
 
-# Edda's: a tin bell on a string, by hand.
 [wire]
-energy = -28
+energy = -34
 [[wire.layer]]
 kind = "modes"
-hz = 2050
-modes = [[1.0, 0.5, 0.07], [1.83, 0.4, 0.05], [2.9, 0.2, 0.03]]
-notes = [[0.0, 2050], [0.14, 2050, 0.7], [0.3, 2050], [0.44, 2050, 0.7], [0.62, 2050], [0.76, 2050, 0.6]]
+hz = 1560
+modes = [[1.0, 0.5, 0.07], [1.83, 0.3, 0.045], [2.9, 0.1, 0.025]]
+notes = [[0.0, 1560], [0.14, 1560, 0.7], [0.3, 1560], [0.44, 1560, 0.7], [0.62, 1560], [0.76, 1560, 0.6]]
 
 [lifts]
 energy = -32
@@ -463,21 +520,36 @@ energy = -32
 [hit]
 preset = "body_hit"
 vary = 1.0
-energy = -25
+energy = -26.5
 
 [block]
 preset = "knock"
 pitch = 0.75
 vary = 1.0
-energy = -30
+energy = -28
 
 [steps_out]
-energy = -20
+energy = -27
 [[steps_out.layer]]
 kind = "thump"
-hz = [88, 46]
-decay = 0.16
+hz = [96, 56]
+decay = 0.1
+level = 0.14
 notes = [[0.0, 60, 1.0], [0.34, 60, 0.8], [0.68, 52, 1.0]]
+[[steps_out.layer]]
+preset = "thud"
+pitch = 0.8
+level = 0.7
+[[steps_out.layer]]
+preset = "thud"
+pitch = 0.8
+at = 0.34
+level = 0.55
+[[steps_out.layer]]
+preset = "thud"
+pitch = 0.7
+at = 0.68
+level = 0.75
 
 # The bell of some church, a long way off.
 [dawn]
@@ -519,7 +591,7 @@ decay = 0.16
 level = 0.6
 
 [claws_in]
-energy = -25
+energy = -27
 vary = 1.0
 [[claws_in.layer]]
 preset = "body_hit"
@@ -527,29 +599,30 @@ pitch = 1.25
 [[claws_in.layer]]
 kind = "noise"
 filter = "band"
-hz = [2400, 900]
+hz = [1900, 700]
 attack = 0.004
 decay = 0.07
 level = 0.5
 
 [rips]
-energy = -21
-vary = 0.6
+energy = -24
+vary = 0.8
 [[rips.layer]]
 preset = "body_hit"
 pitch = 0.75
+level = 2.0
 [[rips.layer]]
 kind = "noise"
 filter = "band"
-hz = [3000, 500]
+hz = [2200, 450]
 attack = 0.01
-decay = 0.2
+decay = 0.16
 level = 0.7
 [[rips.layer]]
 kind = "thump"
-hz = [95, 42]
-decay = 0.16
-level = 0.8
+hz = [95, 46]
+decay = 0.12
+level = 0.3
 
 # Claws on a raised arm and what it holds.
 [guarded]
@@ -564,9 +637,8 @@ hz = 880
 modes = [[1.0, 0.4, 0.05], [2.4, 0.3, 0.035], [4.1, 0.15, 0.02]]
 level = 0.5
 
-# One that no block stops: lower, and it grows.
 [wind_red]
-energy = -25
+energy = -27
 [[wind_red.layer]]
 preset = "inrush"
 pitch = 0.6
@@ -574,46 +646,49 @@ stretch = 0.9
 [[wind_red.layer]]
 kind = "modes"
 hz = 104
-modes = [[1.0, 0.8, 0.5], [1.06, 0.7, 0.5], [2.0, 0.3, 0.35]]
+modes = [[1.0, 0.5, 0.3], [1.06, 0.45, 0.3], [2.0, 0.5, 0.26], [3.02, 0.5, 0.22], [4.05, 0.4, 0.18], [5.1, 0.25, 0.14]]
 attack = 0.14
-level = 0.8
+level = 0.28
 
-# A block at the last moment.
 [clang]
-energy = -22
+energy = -25
 [[clang.layer]]
 preset = "knock"
 pitch = 1.1
+level = 1.3
 [[clang.layer]]
 kind = "modes"
 hz = 620
-modes = [[1.0, 0.7, 0.5], [2.32, 0.5, 0.36], [3.85, 0.35, 0.24], [5.9, 0.2, 0.14]]
+modes = [[1.0, 0.6, 0.2], [1.53, 0.45, 0.17], [2.32, 0.5, 0.14], [3.85, 0.35, 0.1], [5.9, 0.2, 0.06]]
+level = 0.8
 
 [broken]
-energy = -27
+energy = -30
 [[broken.layer]]
 kind = "thump"
-hz = [90, 44]
-decay = 0.14
+hz = [92, 50]
+decay = 0.1
+level = 0.13
 [[broken.layer]]
 preset = "crack"
 pitch = 0.7
+level = 1.0
 [[broken.layer]]
 preset = "body_hit"
 pitch = 0.7
 at = 0.03
 
 [slips]
-energy = -30
+energy = -31
 [[slips.layer]]
 preset = "whoosh"
-pitch = 1.7
+pitch = 1.5
 [[slips.layer]]
 kind = "modes"
-hz = 1320
-modes = [[1.0, 0.4, 0.22], [1.5, 0.25, 0.16]]
-attack = 0.01
-level = 0.35
+hz = 990
+modes = [[1.0, 0.4, 0.14], [1.5, 0.3, 0.1]]
+attack = 0.02
+level = 0.16
 
 [grabs]
 energy = -28
@@ -639,7 +714,7 @@ stretch = 1.3
 
 # The hook has him, and he comes.
 [yanks]
-energy = -23
+energy = -26
 [[yanks.layer]]
 preset = "knock"
 pitch = 1.6
@@ -663,45 +738,53 @@ modes = [[1.0, 0.5, 0.03], [3.1, 0.4, 0.02]]
 notes = [[0.0, 210], [0.07, 224], [0.14, 238], [0.21, 252], [0.28, 268], [0.35, 284], [0.42, 300], [0.5, 318], [0.58, 336], [0.67, 356], [0.77, 376], [0.88, 400]]
 
 [fist]
-energy = -19
-vary = 0.5
+energy = -24
+vary = 0.6
 [[fist.layer]]
 preset = "body_hit"
 pitch = 0.6
+level = 2.2
 [[fist.layer]]
 kind = "thump"
-hz = [80, 34]
-decay = 0.22
+hz = [84, 42]
+decay = 0.15
+level = 0.24
 [[fist.layer]]
 kind = "modes"
 hz = 340
-modes = [[1.0, 0.5, 0.2], [2.6, 0.3, 0.12], [4.3, 0.2, 0.07]]
-level = 0.45
+modes = [[1.0, 0.5, 0.11], [1.62, 0.35, 0.09], [2.6, 0.3, 0.07], [4.3, 0.2, 0.05]]
+level = 0.35
 
 [slams]
-energy = -22
-vary = 0.8
+energy = -28
+vary = 1.0
 [[slams.layer]]
 preset = "thud"
+pitch = 0.7
+[[slams.layer]]
+preset = "body_hit"
 pitch = 0.65
+level = 2.0
 [[slams.layer]]
 kind = "thump"
-hz = [74, 36]
-decay = 0.15
+hz = [78, 44]
+decay = 0.1
+level = 0.13
 
 [crate]
-energy = -25
-vary = 0.6
+energy = -28
+vary = 1.0
 [[crate.layer]]
 kind = "thump"
-hz = [84, 42]
-decay = 0.12
+hz = [92, 52]
+decay = 0.08
+level = 0.16
 [[crate.layer]]
 preset = "crack"
 pitch = 0.8
 [[crate.layer]]
 preset = "crack"
-pitch = 1.15
+pitch = 1.1
 at = 0.05
 level = 0.7
 [[crate.layer]]
@@ -711,21 +794,30 @@ at = 0.16
 level = 0.5
 [[crate.layer]]
 preset = "knock"
-pitch = 1.4
+pitch = 1.3
 at = 0.27
-level = 0.35
+level = 0.3
+[[crate.layer]]
+preset = "knock"
+pitch = 1.1
+at = 0.43
+level = 0.18
 
-# A pipe or a baton on the cobbles.
 [drops]
-energy = -28
+energy = -31
 vary = 1.0
 [[drops.layer]]
 kind = "modes"
-hz = 940
-modes = [[1.0, 0.5, 0.22], [2.1, 0.4, 0.15], [3.6, 0.25, 0.08]]
+hz = 760
+modes = [[1.0, 0.4, 0.05], [1.47, 0.35, 0.05], [2.1, 0.35, 0.04], [3.6, 0.2, 0.025]]
+notes = [[0.0, 760, 1.0], [0.17, 790, 0.5], [0.28, 745, 0.3], [0.35, 775, 0.18], [0.395, 760, 0.1]]
+[[drops.layer]]
+preset = "knock"
+pitch = 1.2
+level = 0.5
 
 [bursts]
-energy = -22
+energy = -24
 [[bursts.layer]]
 preset = "thud"
 pitch = 0.6

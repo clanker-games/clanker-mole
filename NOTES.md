@@ -24,6 +24,8 @@ v0.3, dated today, and commits nothing. -->
 - The view of your den turns all the way round, and lamps burn at the mouth of your tunnel.
 - When you fall, one of three things stays for the next man.
 - The street has music of its own, and the rain is softer.
+- Boots sound like boots, on wet stone and on mud, and a foot that only shifts is hardly heard.
+- The phones ring softer, cards are typed by the word, and a blow that breaks something sounds like it.
 - The picture is as sharp as your window.
 - Gloom takes some of the color, and never all of it.
 - A cigarette, a bottle, a mug and worms all reach his mouth.

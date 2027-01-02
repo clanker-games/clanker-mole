@@ -179,3 +179,44 @@ fn the_card_changes_his_arm_his_bars_and_who_comes() {
     assert_eq!((fight.set.who, fight.foes.len()), (Who::Both, 2));
     assert_eq!(fight.him.bars[0], fight.set.anger);
 }
+
+#[test]
+fn a_stride_is_heard_and_a_foot_that_only_shifts_is_not() {
+    use mole::fight::Event;
+    use mole::steps::{Tread, tread};
+    assert_eq!([0.05, 0.3, 1.0].map(|gone| tread(gone, 1.4)), [None, Some(Tread::Scuffs), Some(Tread::Walks)]);
+    assert_eq!(tread(1.9, 4.3), Some(Tread::Runs));
+
+    let mut whole = [0, 0];
+    for (k, hurries) in [false, true].into_iter().enumerate() {
+        let mut fight = Fight::new(1, Tuning::default());
+        let input = Input { up: true, ..Input::NONE };
+        let input = if hurries { input.holding(mole::fight::HURRY) } else { input };
+        let (mut events, mut last) = (Vec::new(), None);
+        for _ in 0..240 {
+            for foe in &mut fight.foes {
+                foe.at = vec2(0.0, 60.0);
+            }
+            fight.step(&input, &mut events);
+        }
+        for event in &events {
+            let Event::Step { side, tread, .. } = event else { continue };
+            assert!(*tread != Tread::Scuffs, "he walks on, and a foot scuffs");
+            assert!(last != Some(*side), "the same foot comes down twice");
+            (last, whole[k]) = (Some(*side), whole[k] + 1);
+        }
+    }
+    // Two and a half a second as he walks, three as he runs.
+    assert!((8..=11).contains(&whole[0]) && (10..=14).contains(&whole[1]), "{whole:?} steps in four seconds");
+
+    // In a fight most of what his feet do is no step.
+    let mut fight = Fight::new(5, Tuning::default());
+    let mut player = Player::new(Kind::Watches, 5);
+    let mut events = Vec::new();
+    for _ in 0..1800 {
+        let input = player.input(&fight);
+        fight.step(&input, &mut events);
+    }
+    let heard = events.iter().filter(|event| matches!(event, Event::Step { tread, .. } if *tread != Tread::Scuffs)).count();
+    assert!((10..=60).contains(&heard), "{heard} whole steps of his in half a minute");
+}

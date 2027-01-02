@@ -12,6 +12,7 @@ use crate::man::{Man, wrapped};
 use crate::moves::{self, Body};
 use crate::place::{M, Place};
 use crate::rules::{Run, Slot};
+use crate::steps::Feet;
 
 /// The bars, by their places in [`Him::bars`].
 pub const ANGER: usize = 0;
@@ -89,7 +90,7 @@ pub struct Him {
     pub edge: Option<(usize, f32)>,
     /// The last way the stick pointed in the street, if it does.
     pub points: Option<Vec2>,
-    pub stood: [bool; 2],
+    pub feet: Feet,
 }
 
 impl Him {
@@ -117,7 +118,7 @@ impl Him {
             wary: 0.0,
             edge: None,
             points: None,
-            stood: [true; 2],
+            feet: Feet::default(),
         };
         // One who would be dead as it begins has a breath of life.
         him.bars[WOUNDS] = him.bars[WOUNDS].min(full - 1.0);
@@ -1044,13 +1045,12 @@ impl Fight {
         };
         let deep = man.up < -0.02;
         person.hold(&build, &hold, |at| (!deep).then(|| Place::Street.floor(at.ground() * (1.0 / M)) * M));
-        for side in 0..2 {
-            let stands = person.stands_on(side);
-            if stands && !self.him.stood[side] && !deep {
-                let at = person.sole(side) * (1.0 / M);
-                events.push(Event::Step { at: heard(at.ground(), 0.0), wet: at.x.abs() < 4.0 });
+        let lands = self.him.feet.land(&person, self.him.man.vel.length());
+        for (side, tread) in (0..).zip(lands) {
+            if let Some(tread) = tread.filter(|_| !deep) {
+                let at = person.sole(side.into()).ground() * (1.0 / M);
+                events.push(Event::Step { at: heard(at, 0.0), side, tread });
             }
-            self.him.stood[side] = stands;
         }
         self.him.man.person = person;
         // For the picture of his coat and his crutch, which ask what he is at.

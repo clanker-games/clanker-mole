@@ -14,6 +14,7 @@ use crate::man::wrapped;
 use crate::moves::fight::Kind;
 use crate::moves::{Blow, Body, Man};
 use crate::place::{CM, M, Place};
+use crate::steps::{Feet, Tread};
 
 /// The bones their solids were drawn on, `folk::Who::build`, in centimeters.
 const fn build(k: f32) -> Build {
@@ -115,7 +116,7 @@ pub struct Foe {
     pub lies: Option<Lies>,
     /// He has met a wall on this way down.
     pub slammed: bool,
-    pub stood: [bool; 2],
+    pub feet: Feet,
 }
 
 impl Foe {
@@ -147,7 +148,7 @@ impl Foe {
             side: if who == Who::Thug { -1.0 } else { 1.0 },
             lies: None,
             slammed: false,
-            stood: [true; 2],
+            feet: Feet::default(),
         }
     }
 
@@ -830,13 +831,13 @@ impl Fight {
             };
             let deep = foe.up < -0.02;
             person.hold(&build, &hold, |at| (!deep).then(|| Place::Street.floor(at.ground() * (1.0 / M)) * M));
-            for side in 0..2 {
-                let stands = person.stands_on(side);
-                if stands && !self.foes[k].stood[side] && !deep {
-                    let at = person.sole(side) * (1.0 / M);
-                    events.push(Event::Step { at: heard(at.ground(), 0.0), wet: at.x.abs() < 4.0 });
+            // They go round him all the time: a whole step of theirs is heard, and no scuff.
+            let speed = self.foes[k].vel.length();
+            let lands = self.foes[k].feet.land(&person, speed);
+            for (side, tread) in lands.into_iter().enumerate() {
+                if !deep && tread.is_some_and(|tread| tread != Tread::Scuffs) {
+                    events.push(Event::TheirStep { at: heard(person.sole(side).ground() * (1.0 / M), 0.0) });
                 }
-                self.foes[k].stood[side] = stands;
             }
             self.foes[k].person = person;
         }

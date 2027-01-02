@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::moves::{Arm, Body, LODGER, Leg};
 use crate::rules::{Place as Holds, Run, Slot, Vice};
 use crate::place::{CM, M, Place};
+use crate::steps::Feet;
 use crate::{HURRY, Tuning};
 
 pub fn body() -> Body {
@@ -59,6 +60,7 @@ pub struct Man {
     pub arm: u8,
     pub leg: u8,
     pub person: Person,
+    pub feet: Feet,
     /// Where the eye looks, and how far behind him it is.
     pub yaw: f32,
     pub pitch: f32,
@@ -105,6 +107,7 @@ impl Man {
             arm: 0,
             leg: 0,
             person: Person::new(&man.build, &man.walk(0.0), feet, faces),
+            feet: Feet::default(),
             yaw: faces,
             pitch: PITCH,
             back: 2.4,
