@@ -19,12 +19,14 @@ pub mod foe;
 pub mod him;
 pub mod numbers;
 pub mod picture;
+pub mod site;
 pub mod things;
 
 use bench::Bench;
 use foe::Foe;
 use him::Him;
 pub use numbers::{Arm, Tuning, Who};
+use site::Site;
 use things::{Thing, Weapon};
 
 pub const SWIPE: Act = Act::of(Fight::ACTIONS, "swipe");
@@ -134,6 +136,8 @@ impl PuffKind {
 /// The whole state of the test.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fight {
+    /// Where it is: the street of the test, unless the house has it.
+    pub site: Site,
     pub rng: Rng,
     pub tuning: Tuning,
     pub tick: u32,
@@ -192,14 +196,26 @@ impl Fight {
     }
 
     /// Whether a man can stand there.
-    pub fn open(&self, at: Vec2) -> bool {
-        Place::Street.open(at, 0.0) && !self.things.iter().any(|thing| thing.holds(at, 0.3))
+    pub fn open(&self, at: Vec2, near: f32) -> bool {
+        self.site.open(at, near) && !self.things.iter().any(|thing| (thing.on - near).abs() < 1.0 && thing.holds(at, 0.3))
     }
 
     /// Where one comes to who goes `by` from `at`: along what is in the way.
-    pub fn go(&self, at: Vec2, by: Vec2) -> Vec2 {
+    pub fn go(&self, at: Vec2, near: f32, by: Vec2) -> Vec2 {
         let ways = [by, vec2(by.x, 0.0), vec2(0.0, by.y)];
-        ways.into_iter().map(|by| at + by).find(|&to| self.open(to)).unwrap_or(at)
+        ways.into_iter().map(|by| at + by).find(|&to| self.open(to, near)).unwrap_or(at)
+    }
+
+    /// A place `up` over the ground, for a sound.
+    pub fn heard(&self, at: Vec2, near: f32, up: f32) -> [f32; 3] {
+        let floor = if self.site == Site::House { near } else { 0.0 };
+        [at.x * M, at.y * M, (floor + up) * M]
+    }
+
+    /// What the heights of dirt and splinters are counted from: the floor under a place, and in
+    /// the street just its own.
+    pub fn heights(&self, at: Vec3) -> f32 {
+        if self.site == Site::House { self.site.under(at) } else { 0.0 }
     }
 
     /// How many of them are still up.
@@ -323,11 +339,6 @@ fn eye_line(man: &Man, aside: f32) -> (Vec2, Vec2) {
     (if open { man.at + to } else { man.at }, ahead * -1.0)
 }
 
-/// A place over the street, for a sound.
-pub fn heard(at: Vec2, up: f32) -> [f32; 3] {
-    [at.x * M, at.y * M, up * M]
-}
-
 /// Turned to by no more than `most` in a step.
 pub fn turned(from: f32, to: f32, share: f32, most: f32) -> f32 {
     let by = wrapped(toward(from, to, share) - from);
@@ -367,6 +378,7 @@ impl Game for Fight {
         let set = tuning.begin;
         let him = Him::new(&set, &tuning, HIM_AT, NORTH);
         let mut fight = Fight {
+            site: Site::Street,
             rng: Rng::new(seed),
             tick: 0,
             prev: Input::NONE,
@@ -585,8 +597,8 @@ impl Fight {
                     let by = (least - off.length()) * 0.5;
                     let heavy = matches!(self.foes[k].does, foe::Does::Stuck);
                     let (his, mine) = if heavy { (0.0, 1.0) } else { (0.7, 0.3) };
-                    self.foes[k].at = self.go(self.foes[k].at, way * (by * his));
-                    self.him.man.at = self.go(self.him.man.at, way * (-by * mine));
+                    self.foes[k].at = self.go(self.foes[k].at, self.foes[k].on, way * (by * his));
+                    self.him.man.at = self.go(self.him.man.at, self.him.on, way * (-by * mine));
                 }
             }
             for j in k + 1..self.foes.len() {
@@ -598,10 +610,10 @@ impl Fight {
                     let way = if off.length() > 0.01 { off.normalized() } else { vec2(1.0, 0.0) };
                     let by = way * ((0.85 - off.length()) * 0.3);
                     if self.foes[j].does != foe::Does::Held {
-                        self.foes[j].at = self.go(self.foes[j].at, by);
+                        self.foes[j].at = self.go(self.foes[j].at, self.foes[j].on, by);
                     }
                     if !held {
-                        self.foes[k].at = self.go(self.foes[k].at, by * -1.0);
+                        self.foes[k].at = self.go(self.foes[k].at, self.foes[k].on, by * -1.0);
                     }
                 }
             }

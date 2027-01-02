@@ -5,7 +5,7 @@ use engine::people::{Joints, Part};
 use engine::prelude::*;
 
 use crate::World;
-use crate::art::{DEN, DEN_LAMPS, GROUPS, STREET, STREET_LAMPS};
+use crate::art::{DEN, DEN_LAMPS, DEN_SHUT, GROUPS, STREET, STREET_LAMPS, STREET_SHUT};
 use crate::folk::Someone;
 use crate::man::Man;
 use crate::moves::Leg;
@@ -359,12 +359,14 @@ pub fn seen(d: &mut DrawList, world: &World, camera: Camera3) {
     match place {
         Place::Street => {
             pieces(d, STREET);
+            pieces(d, STREET_SHUT);
             lamps(d, STREET_LAMPS, mood, gone, world.tick);
             crate::street::draw(d, world, mood);
             rain(d, camera, world.tick);
         }
         Place::Den => {
             pieces(d, DEN);
+            pieces(d, DEN_SHUT);
             lamps(d, DEN_LAMPS, mood, gone, world.tick);
             crate::den::draw(d, world, mood);
         }

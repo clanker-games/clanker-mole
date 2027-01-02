@@ -7,8 +7,9 @@ use engine::prelude::*;
 use super::foe::{Does, Foe};
 use super::him::{ANGER, Act, FATIGUE, GLOOM, WOUNDS};
 use super::numbers::Who;
+use super::site::Site;
 use super::{Fight, Puff, PuffKind, things};
-use crate::art::{STREET, STREET_LAMPS};
+use crate::art::{STREET, STREET_LAMPS, STREET_SHUT};
 use crate::draw::{self, Mood, hash};
 use crate::folk;
 use crate::moves::fight::Kind;
@@ -38,6 +39,7 @@ pub fn draw(d: &mut DrawList, fight: &Fight) {
     let gone = 1.0 - fight.tuning.gloom_color.clamp(0.0, 1.0);
     draw::light(d, camera, Place::Street, mood, gone);
     draw::pieces(d, STREET);
+    draw::pieces(d, STREET_SHUT);
     draw::lamps(d, STREET_LAMPS, mood, gone, fight.tick);
     things::draw(d, fight);
     let man = &fight.him.man;
@@ -51,7 +53,7 @@ pub fn draw(d: &mut DrawList, fight: &Fight) {
     }
     draw::rain(d, camera, fight.tick);
     for puff in &fight.puffs {
-        puffs(d, puff);
+        puffs(d, fight.site, puff);
     }
     if fight.him.act == Act::Under {
         heap(d, fight);
@@ -77,7 +79,7 @@ fn one(d: &mut DrawList, fight: &Fight, k: usize, foe: &Foe, anger: f32) {
     if (joints.neck - eye).length() < 0.62 * M {
         return;
     }
-    let floor = Place::Street.floor(foe.at);
+    let floor = fight.site.floor(foe.at, foe.on);
     if !matches!(foe.does, Does::Flies { .. }) {
         let middle = (joints.ankles[0] + joints.ankles[1]) * 0.5;
         draw::blot(d, middle.ground().at_height(floor * M));
@@ -135,7 +137,7 @@ pub fn burst(time: f32) -> f32 {
 /// The street heaves over him as he goes along under it.
 fn heap(d: &mut DrawList, fight: &Fight) {
     let at = fight.him.man.at;
-    let floor = Place::Street.floor(at);
+    let floor = fight.site.floor(at, fight.him.on);
     for n in 0..16u32 {
         let own = |m: u32| hash(fight.tick / 5 * 3 + n * 11 + m);
         let on = at + Vec2::from_angle(n as f32 * 0.39 + own(0)) * (0.52 * hash(n * 5 + 3));
@@ -144,7 +146,7 @@ fn heap(d: &mut DrawList, fight: &Fight) {
     }
 }
 
-fn puffs(d: &mut DrawList, puff: &Puff) {
+pub fn puffs(d: &mut DrawList, site: Site, puff: &Puff) {
     let (count, fast, up, size) = match puff.kind {
         PuffKind::Blood => (9, 2.2, 1.0, 0.035),
         PuffKind::Sparks => (11, 3.6, 1.6, 0.022),
@@ -159,7 +161,7 @@ fn puffs(d: &mut DrawList, puff: &Puff) {
         let aside = Vec2::from_angle(own(0) * std::f32::consts::TAU) * (0.55 * own(1));
         let vel = ((puff.way + aside) * (fast * (0.4 + 0.8 * own(2)))).at_height(up * (0.3 + 0.9 * own(3)));
         let at = puff.at + vel * time + vec3(0.0, 0.0, -4.9 * time * time);
-        let floor = Place::Street.floor(at.ground());
+        let floor = site.under(at);
         let at = vec3(at.x, at.y, at.z.max(floor + 0.02));
         let s = size * (0.6 + 0.8 * own(4)) * (1.0 - share * share);
         let turn = Turn3::about_z(own(0) * 6.0 + time * 9.0) * Turn3::about(vec3(1.0, 0.0, 0.0), time * 7.0 * own(1));

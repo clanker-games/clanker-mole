@@ -3,12 +3,14 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{Event, Fight, heard};
-use crate::place::{M, Place};
+use super::{Event, Fight};
+use crate::place::M;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Thing {
     pub at: Vec2,
+    /// The height of the floor it stands on.
+    pub on: f32,
     pub half: Vec2,
     pub high: f32,
     pub turn: f32,
@@ -18,6 +20,11 @@ pub struct Thing {
 }
 
 impl Thing {
+    /// Where it begins to be in the way of what flies, which may be under its floor for a moment.
+    pub fn rises(&self) -> f32 {
+        self.on - 0.5
+    }
+
     /// Whether it is in the way of one who is `thick` round.
     pub fn holds(&self, at: Vec2, thick: f32) -> bool {
         let off = at - self.at;
@@ -27,7 +34,7 @@ impl Thing {
 
 /// What a try begins with.
 pub fn crates() -> Vec<Thing> {
-    let thing = |x: f32, north: f32, wide: f32, deep: f32, high: f32, turn: f32, round: bool| Thing { at: vec2(x, -north), half: vec2(wide, deep) * 0.5, high, turn, round, broken: false };
+    let thing = |x: f32, north: f32, wide: f32, deep: f32, high: f32, turn: f32, round: bool| Thing { at: vec2(x, -north), on: crate::place::Place::Street.floor(vec2(x, -north)), half: vec2(wide, deep) * 0.5, high, turn, round, broken: false };
     vec![
         thing(2.55, 7.6, 1.0, 1.0, 0.95, 0.1, false),
         thing(2.7, 6.45, 0.75, 0.75, 0.7, -0.2, false),
@@ -53,20 +60,20 @@ impl Fight {
     pub fn weapons_step(&mut self, events: &mut Vec<Event>) {
         for k in 0..self.weapons.len() {
             let mut one = self.weapons[k];
-            let floor = Place::Street.floor(one.at.ground()) + 0.04;
+            let floor = self.site.under(one.at) + 0.04;
             if one.vel == Vec3::ZERO {
                 continue;
             }
             one.vel.z -= 9.8 * DT;
             let to = one.at + one.vel * DT;
-            let to = if Place::Street.clear(to.ground(), 0.0) { to } else { one.at.ground().at_height(to.z) };
+            let to = if self.site.clear(to) { to } else { one.at.ground().at_height(to.z) };
             one.at = to;
             one.tips += one.spins * DT;
             one.turn += one.spins * 0.3 * DT;
             if one.at.z < floor {
                 one.at.z = floor;
                 if one.vel.z < -1.2 {
-                    events.push(Event::Drops { at: heard(one.at.ground(), 0.0) });
+                    events.push(Event::Drops { at: self.heard(one.at.ground(), floor, 0.0) });
                     one.vel = vec3(one.vel.x * 0.45, one.vel.y * 0.45, -one.vel.z * 0.3);
                     one.spins *= 0.5;
                 } else {
@@ -86,7 +93,7 @@ fn plank(d: &mut DrawList, at: Vec3, size: Vec3, turn: Turn3, color: Color) {
 pub fn draw(d: &mut DrawList, fight: &Fight) {
     let (wood, dark, band) = (Color::rgb(54, 46, 38), Color::rgb(38, 32, 28), Color::rgb(46, 48, 54));
     for (k, thing) in fight.things.iter().enumerate() {
-        let floor = Place::Street.floor(thing.at);
+        let floor = thing.on;
         let on = |x: f32, y: f32, z: f32| {
             let (sin, cos) = trig::sin_cos(thing.turn);
             vec3(thing.at.x + x * cos - y * sin, thing.at.y + x * sin + y * cos, floor + z)

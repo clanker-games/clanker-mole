@@ -13,7 +13,7 @@ use crate::CANVAS_SIZE;
 use crate::hud::INK;
 use crate::letters::{HUGE, Hand, SAID, SMALL, TITLE};
 use crate::man::wrapped;
-use crate::place::{M, Place};
+use crate::place::M;
 
 const W: f32 = CANVAS_SIZE.0 as f32;
 const H: f32 = CANVAS_SIZE.1 as f32;
@@ -162,7 +162,7 @@ fn health(d: &mut DrawList, fight: &Fight) {
             continue;
         }
         let (high, at) = (2.12 + foe.up, foe.at);
-        let up = Place::Street.floor(at) + high;
+        let up = fight.site.floor(at, foe.on) + high;
         let Some(on) = camera.project(at.at_height(up) * M, CANVAS_SIZE) else { continue };
         if !(20.0..W - 20.0).contains(&on.x) || !(4.0..H).contains(&on.y) {
             continue;

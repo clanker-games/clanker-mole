@@ -65,6 +65,9 @@ pub struct Man {
     pub back: f32,
     /// The way that `up` is for the buttons.
     pub goes_by: f32,
+    /// The height of the floor he is on, where there are floors over floors, and else none.
+    #[serde(default)]
+    pub on: Option<f32>,
 }
 
 /// How high the seat and the desk are, in centimeters.
@@ -109,6 +112,7 @@ impl Man {
             pitch: PITCH,
             back: 2.4,
             goes_by: faces,
+            on: None,
         }
     }
 
@@ -171,7 +175,14 @@ impl Man {
 
     /// Between his feet, in the scene.
     pub fn feet(&self) -> Vec3 {
-        (self.at * M).at_height((self.place.floor(self.at) + self.up) * M)
+        (self.at * M).at_height((self.on.unwrap_or_else(|| self.place.floor(self.at)) + self.up) * M)
+    }
+
+    /// Puts his feet on a floor of that height, at once.
+    pub fn stands_on(&mut self, on: f32) {
+        self.on = Some(on);
+        let man = self.body();
+        self.person = Person::new(&man.build, &man.walk(self.limps), self.feet(), self.faces);
     }
 
     pub fn turns_view(&mut self, input: &Input, tuning: &Tuning) {
@@ -352,7 +363,7 @@ const TAKES: u32 = 22;
 const FEELS: u32 = 23;
 
 /// On a ladder, `up` meters over its foot: hand after hand on rungs 34 cm apart.
-fn climbs(man: &Body, up: f32, down: bool) -> Hold {
+pub fn climbs(man: &Body, up: f32, down: bool) -> Hold {
     let (b, cm) = (&man.build, man.cm);
     let rung = 34.0 * cm;
     let at = up * M / rung;

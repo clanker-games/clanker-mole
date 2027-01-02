@@ -3,7 +3,7 @@ python3 scripts/art/export.py    (needs numpy and pillow; about a minute)"""
 import os,sys,collections
 HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE);ROOT=os.path.join(HERE,'..','..')
 import numpy as np
-import city,den,folk,props
+import city,den,folk,props,nine,street as at_street
 from kit import Scene
 U=32.0   # units of the scene a meter
 CELL=9.0
@@ -33,6 +33,9 @@ def palette(cols,weight):
         for i in range(32):
             rest=np.min(cost[:,[p for j,p in enumerate(pick) if j!=i]],1);pick[i]=int(np.argmin(np.minimum(rest[:,None],cost).sum(0)))
     return np.unique(rep[pick].astype(int),axis=0)
+def kept():
+    """The palette as it is in the assets."""
+    w=[l.split() for l in open(os.path.join(ROOT,'assets','palette.txt'))];return np.array([[int(l[2][i:i+2],16) for i in (1,3,5)] for l in w if len(l)==3 and l[2][0]=='#'])
 # ---- the pieces
 def cut(ts,most=12.):
     """No triangle longer than a solid can be: a long one in halves."""
@@ -59,17 +62,25 @@ class Out:
             by.setdefault((under,cell,names[int(t[13])] if t[15]==0 else '',round(t[15],2)),[]).append(t)
         s.groups.append((file,name,by,cells))
 def run():
-    o=Out();street=city.build();print('street',len(street.t));o.add('street','street',street,True);room=den.build();o.add('den','den',room)
+    # The street and the den twice: as they were, and with Number 9 open and a real way up. What both have is written once, and what each has alone in groups of its own.
+    at_street.NINE=True;open_street=city.build();at_street.NINE=False;street=city.build();room=den.build();open_den=den.build(nine=True);print('street',len(street.t))
+    o=Out();both,only,added=apart(street,open_street);print('the same of it',len(both.t),'only as it was',len(only.t),'only with the house',len(added.t))
+    dboth,donly,dadded=apart(room,open_den);rooms={n:getattr(nine,n)() for n in ('hall','room','cellar','hole','shaft')}
+    o.add('street','street',both,True);o.add('street','street_shut',only,True);o.add('den','den',dboth);o.add('den','den_shut',donly)
     for k in range(14): o.add('tunnel',f'bore_{k}',den.tunnel(k))
     for k in range(15): o.add('tunnel',f'face_{k}',den.face(k))
     for n,f in props.PROPS.items(): o.add('props',n,props.scene(f))
     for n,p in folk.FOLK.items():
         for k,sc in p.items(): o.add('folk',f'{n}_{k}',sc)
+    old=len(o.groups);o.add('house','street_open',added,True);o.add('house','den_open',dadded)
+    for n,sc in rooms.items(): o.add('house',n,sc)
+    for n,f in nine.PROPS.items(): o.add('house',n,props.scene(f))
     lodger=read_lodger();cols=[];w=[]
-    for _,_,by,_ in o.groups:
+    for _,_,by,_ in o.groups[:old]: # the palette stays as it is, so nothing that was there changes its color: `export.py palette` works out a new one
         for ts in by.values(): a=np.array(ts);cols.append(a[:,9:12]);w.append(np.full(len(a),1.0))
     cols.append(np.array([c for _,_,fs in lodger for *_,c,_ in fs],float));w.append(np.full(len(cols[-1]),12.0))
-    allc=np.concatenate(cols).round().clip(0,255);keys=palette(allc,np.concatenate(w));print('keys',len(keys))
+    allc=np.concatenate(cols).round().clip(0,255);keys=palette(allc,np.concatenate(w)) if 'palette' in sys.argv else kept();print('keys',len(keys))
+    allc=np.concatenate([allc]+[np.array(ts)[:,9:12] for _,_,by,_ in o.groups[old:] for ts in by.values()]).round().clip(0,255)
     uniq,inv=np.unique(allc,axis=0,return_inverse=True);inv=inv.ravel();dh,dl,miss=match(uniq,keys);near=(miss+.05*np.abs(dl)).argmin(1);print('colors miss by at most',miss[np.arange(len(uniq)),near].max(),'of 255, by',round(miss[np.arange(len(uniq)),near][inv].mean(),2),'on average')
     paint={}
     for i,c in enumerate(uniq):
@@ -107,14 +118,34 @@ def run():
     with open(os.path.join(ROOT,'src','art.rs'),'w',newline='\n') as f:
         f.write('//! What goes together of the meshes, and where the lamps hang: written by\n//! `scripts/art/export.py`, and nobody edits it by hand.\n\nuse crate::draw::{Bulb, Piece};\nuse crate::place::Ground;\n')
         P=lambda p:f'    Piece {{ name: "{p[0]}", at: [{p[1][0]:.1f}, {p[1][1]:.1f}, {p[1][2]:.1f}], surface: "{p[2]}", cover: {p[3]:.2f}, under: {str(bool(p[4])).lower()} }},\n'
-        for n,ps in table[:2]: f.write(f'\npub const {n.upper()}: &[Piece] = &[\n'+''.join(map(P,ps))+'];\n')
-        f.write('\n/// The pieces of a thing that moves or comes and goes, by its name, in the order of their names.\npub const GROUPS: &[(&str, &[Piece])] = &[\n'+''.join(f'    ("{n}", &[\n'+''.join('    '+P(p) for p in ps)+'    ]),\n' for n,ps in sorted(table[2:]))+'];\n')
-        for n,sc in (('STREET',street),('DEN',room)):
+        whole=('street','street_shut','den','den_shut','street_open','den_open',*rooms)
+        for n,ps in table:
+            if n in whole: f.write(f'\npub const {n.upper()}: &[Piece] = &[\n'+''.join(map(P,ps))+'];\n')
+        f.write('\n/// The pieces of a thing that moves or comes and goes, by its name, in the order of their names.\npub const GROUPS: &[(&str, &[Piece])] = &[\n'+''.join(f'    ("{n}", &[\n'+''.join('    '+P(p) for p in ps)+'    ]),\n' for n,ps in sorted(table) if n not in whole)+'];\n')
+        for n,sc in (('STREET',street),('DEN',room),('STREET_OPEN',open_street),('DEN_OPEN',open_den),*((k.upper(),v) for k,v in rooms.items())):
             f.write(f'\npub const {n}_LAMPS: &[Bulb] = &[\n')
             for l in sc.lamps: x,y,z,r,a,b,c,k,wx,wy,wz,i,e=l;f.write(f'    Bulb {{ at: [{x*U:.1f}, {-y*U:.1f}, {z*U:.1f}], reach: {r*U:.1f}, color: [{int(a)}, {int(b)}, {int(c)}], strength: {k:.2f}, way: [{wx:.3f}, {-wy:.3f}, {wz:.3f}], inner: {i:.2f}, outer: {e:.2f} }},\n')
             f.write('];\n')
         f.write(grids('STREET',street,-20,-11,20,33,(0,0)).replace('/// STREET','/// Where one can stand in the street: see `Ground`.'));f.write(grids('DEN',room,-4.4,0,4.4,6.8,(0,2)).replace('/// DEN','/// And in his den.'))
+    plan()
     print('solids',sum(len(p) for _,p in table),'of the street',len(table[0][1]))
+def apart(a,b):
+    """Two builds of one place: what both have, what only the first has and what only the second has."""
+    def of(ts,sc): s=Scene();s.t=ts;s.surf=sc.surf;return s
+    A,B=set(a.t),set(b.t);assert a.surf==b.surf
+    return of([t for t in a.t if t in B],a),of([t for t in a.t if t not in B],a),of([t for t in b.t if t not in A],b)
+def plan():
+    """The floors, the air and what stands in it, as src/house/plan.rs: y to the south there."""
+    v=lambda x:f'{round(x,3)+0.0:.3f}'.rstrip('0')+('0' if f'{round(x,3)+0.0:.3f}'.rstrip('0')[-1]=='.' else '');box=lambda x0,y0,x1,y1:f'west: {v(x0)}, north: {v(-y1)}, east: {v(x1)}, south: {v(-y0)}'
+    os.makedirs(os.path.join(ROOT,'src','house'),exist_ok=True)
+    with open(os.path.join(ROOT,'src','house','plan.rs'),'w',newline='\n') as f:
+        f.write('//! The floors of Number 9, the air in it and what stands there, in meters, y to the south: written\n//! by `scripts/art/export.py` from `nine.py`, which draws them, and nobody edits it by hand.\n\nuse super::ground::{Air, Block, Floor, Room, Slab};\n\n')
+        f.write('pub const FLOORS: &[Floor] = &[\n'+''.join(f'    Floor {{ room: Room::{n.capitalize()}, {box(a,b,c,d)}, at_south: {v(z0)}, at_north: {v(z1)}, stairs: {k} }},\n' for n,a,b,c,d,z0,z1,k in nine.FLOORS)+'];\n\n')
+        f.write('pub const AIRS: &[Air] = &[\n'+''.join(f'    Air {{ {box(a,b,d,e)}, low: {v(c)}, high: {v(g)} }},\n' for a,b,c,d,e,g in nine.AIRS)+'];\n\n')
+        f.write('pub const SLABS: &[Slab] = &[\n'+''.join(f'    Slab {{ {box(a,b,c,d)}, at_south: {v(z0)}, at_north: {v(z1)}, thick: {v(k)} }},\n' for a,b,c,d,z0,z1,k in nine.SLABS)+'];\n\n')
+        f.write('pub const BLOCKS: &[Block] = &[\n'+''.join(f'    Block {{ {box(a,b,c,d)}, low: {v(z0)}, high: {v(z1)}, tall: {str(bool(t)).lower()} }},\n' for a,b,c,d,z0,z1,t in nine.BLOCKS)+'];\n\n')
+        f.write(f'/// The middle of the hatch, where he hangs on the ladder under it, and the den\'s own 0 and floor.\npub const HATCH: [f32; 2] = [{v(nine.HX0)}, {v(-nine.HY0)}];\npub const DEN_AT: [f32; 3] = [{v(nine.TX)}, {v(-nine.DN)}, {v(nine.DE)}];\n')
+        f.write(f'/// The arch of the hole to the den: its south end, its north end, and half as wide at each.\npub const HOLE: [f32; 4] = [{v(-nine.ARCH[0])}, {v(-nine.ARCH[1])}, {v(nine.ARCH[2])}, {v(nine.ARCH[3])}];\n/// Each door: its hinge, how wide it is, the height of its floor.\npub const FRONT_DOOR: [f32; 4] = [{v(nine.HX-.05)}, {v(-nine.D0)}, {v(nine.D1-nine.D0)}, {v(nine.G)}];\npub const EDDAS_DOOR: [f32; 4] = [{v((nine.X1+nine.R0)/2)}, {v(-nine.E0D)}, {v(nine.E1D-nine.E0D)}, {v(nine.UP)}];\n')
 def grids(name,sc,x0,n0,x1,n1,start,cell=.2):
     """Where a man can stand and where the eye can be, a letter a cell of `cell` meters from the north west: `.` for both, `o` the eye alone, `x` the man alone, `#` neither."""
     T=np.array([t[:9] for t in sc.t if t[15]<.25 or t[15]>.4],float).reshape(-1,3,3);w,h=round((x1-x0)/cell),round((n1-n0)/cell)

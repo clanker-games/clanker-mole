@@ -14,6 +14,7 @@ pub mod draw;
 pub mod fight;
 pub mod flesh;
 pub mod folk;
+pub mod house;
 pub mod hud;
 pub mod letters;
 pub mod man;
@@ -379,6 +380,7 @@ impl Game for World {
         AssetFile { name: "music_street.wav", bytes: include_bytes!("../assets/music_street.wav") },
         AssetFile { name: "street.mesh", bytes: include_bytes!("../assets/street.mesh") },
         AssetFile { name: "den.mesh", bytes: include_bytes!("../assets/den.mesh") },
+        AssetFile { name: "house.mesh", bytes: include_bytes!("../assets/house.mesh") },
         AssetFile { name: "tunnel.mesh", bytes: include_bytes!("../assets/tunnel.mesh") },
         AssetFile { name: "props.mesh", bytes: include_bytes!("../assets/props.mesh") },
         AssetFile { name: "folk.mesh", bytes: include_bytes!("../assets/folk.mesh") },

@@ -7,3 +7,5 @@ surface wall_4  planks 96 8 1  steps 0 -1
 surface wall_5  noise 16  steps -1 0 0 1
 surface wall_6  grid 6 256 3  steps 0 -1
 surface wall_7  planks 58 8 1  steps 0 -1
+surface wall_8  planks 13 13 1  steps 0 -1
+surface wall_9  planks 29 5 1  steps 0 -1

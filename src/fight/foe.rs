@@ -6,10 +6,11 @@ use engine::people::{Build, Fall, Lies, Person, Walk, rising};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::him::{Act, meets};
+use super::him::Act;
 use super::numbers::{self, Tuning, Who};
+use super::site::Site;
 use super::things::Weapon;
-use super::{Event, Fight, Phase, PuffKind, heard, turned};
+use super::{Event, Fight, Phase, PuffKind, turned};
 use crate::man::wrapped;
 use crate::moves::fight::Kind;
 use crate::moves::{Blow, Body, Man};
@@ -87,6 +88,8 @@ pub enum Met {
 pub struct Foe {
     pub who: Who,
     pub at: Vec2,
+    /// The height of the ground he is on.
+    pub on: f32,
     pub vel: Vec2,
     pub faces: f32,
     /// How high his feet are over the street: under it for one who is stuck.
@@ -120,13 +123,18 @@ pub struct Foe {
 
 impl Foe {
     pub fn new(who: Who, at: Vec2, t: &Tuning) -> Foe {
+        Foe::placed(who, at.at_height(Place::Street.floor(at)), std::f32::consts::FRAC_PI_2, t)
+    }
+
+    pub fn placed(who: Who, place: Vec3, faces: f32, t: &Tuning) -> Foe {
+        let (at, on) = (place.ground(), place.z);
         let man = if who == Who::Thug { &THUG } else { &GUARD };
         let body = Body::new(man, CM);
-        let faces = std::f32::consts::FRAC_PI_2;
-        let feet = (at * M).at_height(Place::Street.floor(at) * M);
+        let feet = place * M;
         Foe {
             who,
             at,
+            on,
             vel: Vec2::ZERO,
             faces,
             up: 0.0,
@@ -217,7 +225,7 @@ impl Fight {
             return;
         }
         foe.armed = false;
-        let at = foe.at.at_height(Place::Street.floor(foe.at) + 1.4);
+        let at = foe.at.at_height(foe.on + 1.4);
         let turn = foe.faces;
         self.weapons.push(Weapon { pipe: foe.who == Who::Thug, at, vel: way.at_height(3.2), turn, tips: 0.3, spins: 13.0 });
     }
@@ -238,7 +246,7 @@ impl Fight {
             if self.rng.chance(kind.answers) {
                 foe.answers = true;
             }
-            let at = (foe.at - way * 0.3).at_height(Place::Street.floor(foe.at) + 1.35);
+            let at = (foe.at - way * 0.3).at_height(foe.on + 1.35);
             self.puffs(PuffKind::Sparks, at, way * -1.0);
             return Met::Guard;
         }
@@ -247,7 +255,7 @@ impl Fight {
         foe.health -= harm * double * behind;
         foe.hits = if foe.since < 1.7 { foe.hits + 1 } else { 1 };
         foe.since = 0.0;
-        let at = (foe.at - way * 0.12).at_height(Place::Street.floor(foe.at) + foe.up + 1.25);
+        let at = (foe.at - way * 0.12).at_height(foe.on + foe.up + 1.25);
         self.puffs(PuffKind::Blood, at, way);
         let foe = &mut self.foes[k];
         if foe.health <= 0.0 {
@@ -300,7 +308,8 @@ impl Fight {
         }
         foe.up = 0.0;
         foe.begins(Does::Out, 0.0);
-        events.push(Event::Falls { at: heard(foe.at, 0.5) });
+        let (at, on) = (foe.at, foe.on);
+        events.push(Event::Falls { at: self.heard(at, on, 0.5) });
         self.jolts(9.0, 0.6);
     }
 
@@ -395,7 +404,8 @@ impl Fight {
         let foe = &mut self.foes[k];
         foe.begins(Does::Winds { blow }, own.winds * share * slow);
         foe.answers = false;
-        events.push(Event::Winds { at: heard(foe.at, 1.5), red: own.red });
+        let (at, on) = (foe.at, foe.on);
+        events.push(Event::Winds { at: self.heard(at, on, 1.5), red: own.red });
     }
 
     /// How far one of them reaches with a blow: less with nothing in his hand.
@@ -439,7 +449,7 @@ impl Fight {
                 if time > ends {
                     let long = self.kind(k).blows[blow].ends;
                     self.foes[k].begins(Does::Swings { blow, landed: false }, long);
-                    events.push(Event::Comes { at: heard(at, 1.3) });
+                    events.push(Event::Comes { at: self.heard(at, self.foes[k].on, 1.3) });
                 }
             }
             Does::Swings { blow, landed } => self.swings(k, blow, landed, events),
@@ -491,7 +501,7 @@ impl Fight {
                     // Into the other one: both go down.
                     self.hurts_foe(k, t.falls, How::Falls, events);
                     self.hurts_foe(j, t.falls, How::Falls, events);
-                    events.push(Event::Slams { at: heard(at, 1.0) });
+                    events.push(Event::Slams { at: self.heard(at, self.foes[k].on, 1.0) });
                     self.is_thrown(j, vel * 0.6, 1.0, events);
                     self.is_thrown(k, vel * 0.4, 0.8, events);
                 } else if time > ends || met {
@@ -522,9 +532,9 @@ impl Fight {
                 }
             }
             Does::Out => {
-                let build = self.foes[k].body().build;
+                let (build, site) = (self.foes[k].body().build, self.site);
                 if time < 4.0 {
-                    self.foes[k].person.lies(&build, 9.8 * M, |from, to, thick| meets(Place::Street, from, to, thick));
+                    self.foes[k].person.lies(&build, 9.8 * M, |from, to, thick| site.meets(from, to, thick));
                 }
             }
         }
@@ -544,7 +554,7 @@ impl Fight {
         let alone = self.left() < 2;
         let bearing = man.yaw + if alone { 0.26 } else { foe.side * 0.56 } + 0.12 * wave;
         let goal = me + Vec2::from_angle(bearing) * (ring + 0.25 * wave);
-        let goal = if self.open(goal) { goal } else { me + (foe.at - me).normalized() * ring };
+        let goal = if self.open(goal, foe.on) { goal } else { me + (foe.at - me).normalized() * ring };
         let way = goal - foe.at;
         let (vel, share) = if !fights {
             (Vec2::ZERO, 0.1)
@@ -581,7 +591,7 @@ impl Fight {
 
     fn foe_slides(&mut self, k: usize, vel: Vec2) {
         self.foes[k].vel = vel;
-        self.foes[k].at = self.go(self.foes[k].at, vel * DT);
+        self.foes[k].at = self.go(self.foes[k].at, self.foes[k].on, vel * DT);
     }
 
     fn foe_faces(&mut self, k: usize, to: f32, share: f32) {
@@ -624,7 +634,7 @@ impl Fight {
             let path = Blow { lands: own.lands, ends: own.ends, far: own.far };
             let by = path.gone(time) - path.gone(time - DT);
             let at = self.foes[k].at;
-            let to = self.go(at, ahead * by);
+            let to = self.go(at, self.foes[k].on, ahead * by);
             if to.distance(me) > 0.8 || to.distance(me) > at.distance(me) {
                 self.foes[k].at = to;
             }
@@ -642,9 +652,10 @@ impl Fight {
                 }
                 if own.kind == Kind::Overhead {
                     let on = self.foes[k].at + ahead * 1.35;
-                    self.puffs(PuffKind::Dirt, on.at_height(Place::Street.floor(on)), ahead);
-                    self.puffs(PuffKind::Sparks, on.at_height(Place::Street.floor(on) + 0.05), ahead * -0.5);
-                    events.push(Event::Slams { at: heard(on, 0.0) });
+                    let floor = self.site.floor(on, self.foes[k].on);
+                    self.puffs(PuffKind::Dirt, on.at_height(floor), ahead);
+                    self.puffs(PuffKind::Sparks, on.at_height(floor + 0.05), ahead * -0.5);
+                    events.push(Event::Slams { at: self.heard(on, self.foes[k].on, 0.0) });
                     self.shakes = self.shakes.max(0.35 * self.tuning.shake);
                 }
             }
@@ -689,8 +700,8 @@ impl Fight {
         if let Some(which) = hit {
             self.breaks(which, vel, events);
         } else {
-            events.push(Event::Slams { at: heard(at, 1.0) });
-            self.puffs(PuffKind::Dirt, on.at_height(1.3), vel.normalized() * -1.0);
+            events.push(Event::Slams { at: self.heard(at, self.foes[k].on, 1.0) });
+            self.puffs(PuffKind::Dirt, on.at_height(self.heights(at.at_height(self.foes[k].on)) + 1.3), vel.normalized() * -1.0);
         }
         self.score.broke += 1;
         self.jolts(7.0, 0.7);
@@ -699,16 +710,20 @@ impl Fight {
     fn breaks(&mut self, which: usize, vel: Vec2, events: &mut Vec<Event>) {
         let thing = &mut self.things[which];
         thing.broken = true;
-        let at = thing.at;
+        let (at, on) = (thing.at, thing.on);
+        let floor = if self.site == Site::House { on } else { 0.0 };
         for n in 0..3 {
-            self.puffs(PuffKind::Splinters, at.at_height(0.35 + 0.25 * n as f32), vel.normalized() * 1.4);
+            self.puffs(PuffKind::Splinters, at.at_height(floor + 0.35 + 0.25 * n as f32), vel.normalized() * 1.4);
         }
-        events.push(Event::Crate { at: heard(at, 0.5) });
+        events.push(Event::Crate { at: self.heard(at, on, 0.5) });
     }
 
     /// Through the air and along the street, limp, until he lies still.
     fn flies(&mut self, k: usize, down: bool, events: &mut Vec<Event>) {
         let t = self.tuning.turns;
+        let site = self.site;
+        // A wall, and not the floor: a hand over what is under it there is none any more.
+        let is_wall = |at: Vec3| site.is_wall(at);
         let build = self.foes[k].body().build;
         let hips = |foe: &Foe| foe.person.limp.as_ref().map_or(foe.at.at_height(0.5), |limp| limp.middle() * (1.0 / M));
         let was = hips(&self.foes[k]);
@@ -716,10 +731,10 @@ impl Fight {
         let things = std::mem::take(&mut self.things);
         self.foes[k].person.lies(&build, 9.8 * M, |from, to, thick| {
             let (a, b) = (from * (1.0 / M), to * (1.0 / M));
-            if Place::Street.ground().built(b.ground()) && !Place::Street.ground().built(a.ground()) {
+            if is_wall(b) && !is_wall(a) {
                 wall = true;
             }
-            let on = things.iter().position(|one| one.holds(b.ground(), 0.02) && b.z < one.high);
+            let on = things.iter().position(|one| one.holds(b.ground(), 0.02) && (one.rises()..one.on + one.high).contains(&b.z));
             if let Some(on) = on
                 && !things[on].holds(a.ground(), 0.02)
             {
@@ -727,13 +742,14 @@ impl Fight {
                 let out = (a.ground() - b.ground()).normalized();
                 return Some((from.ground().at_height(to.z.max(thick)), out.at_height(0.0)));
             }
-            meets(Place::Street, from, to, thick)
+            site.meets(from, to, thick)
         });
         self.things = things;
         let now = hips(&self.foes[k]);
         let vel = (now - was) * (1.0 / DT);
         let fast = self.foes[k].vel.length();
         self.foes[k].at = now.ground();
+        self.foes[k].on = site.under(now);
         let time = self.foes[k].time;
         if let Some(on) = thing.filter(|_| fast > 2.0) {
             self.breaks(on, self.foes[k].vel, events);
@@ -744,18 +760,18 @@ impl Fight {
         } else if wall && fast > 2.0 && !self.foes[k].slammed {
             self.foes[k].slammed = true;
             self.hurts_foe(k, t.slam * self.him.weight(&self.tuning), How::Falls, events);
-            events.push(Event::Slams { at: heard(now.ground(), 1.0) });
-            self.puffs(PuffKind::Dirt, now.ground().at_height(1.2), self.foes[k].vel.normalized() * -1.0);
+            events.push(Event::Slams { at: self.heard(now.ground(), site.under(now), 1.0) });
+            self.puffs(PuffKind::Dirt, now.ground().at_height(self.heights(now) + 1.2), self.foes[k].vel.normalized() * -1.0);
             self.score.broke += 1;
             self.jolts(8.0, 0.8);
         }
         if !self.foes[k].lives() {
             return;
         }
-        if !down && now.z < Place::Street.floor(now.ground()) + 0.34 && time > 0.12 {
+        if !down && now.z < site.under(now) + 0.34 && time > 0.12 {
             self.foes[k].does = Does::Flies { down: true };
             self.hurts_foe(k, t.falls, How::Falls, events);
-            events.push(Event::Falls { at: heard(now.ground(), 0.2) });
+            events.push(Event::Falls { at: self.heard(now.ground(), site.under(now), 0.2) });
             self.shakes = self.shakes.max(0.3 * self.tuning.shake);
             if !self.foes[k].lives() {
                 return;
@@ -772,15 +788,16 @@ impl Fight {
                 self.him.begins(Act::Free);
             }
             self.is_thrown(j, on, 1.2, events);
-            events.push(Event::Slams { at: heard(now.ground(), 1.0) });
+            events.push(Event::Slams { at: self.heard(now.ground(), site.under(now), 1.0) });
             self.jolts(6.0, 0.6);
         }
         let still = self.foes[k].person.limp.as_ref().is_none_or(|limp| limp.is_still(&build));
         if down && time > 0.5 && (still && time > 0.5 + t.lies || time > 1.5 + t.lies) {
             let (lies, feet, heading) = self.foes[k].person.gets_up(&build);
-            let to = Place::Street.nearest(feet * (1.0 / M), 0.0);
+            let on = site.under(now);
+            let to = site.nearest(feet * (1.0 / M), on);
             let foe = &mut self.foes[k];
-            (foe.at, foe.faces, foe.lies, foe.vel) = (to, heading, Some(lies), Vec2::ZERO);
+            (foe.at, foe.on, foe.faces, foe.lies, foe.vel) = (to, site.floor(to, on), heading, Some(lies), Vec2::ZERO);
             foe.begins(Does::Rises, 0.95);
         }
     }
@@ -797,11 +814,14 @@ impl Fight {
                 _ => 0.0,
             };
             let kind = self.blow_of(k).copied();
+            let site = self.site;
+            self.foes[k].on = site.floor(self.foes[k].at, self.foes[k].on);
             let foe = &self.foes[k];
+            let foe_on = foe.on;
             let own = foe.body();
             let (build, cm, time, ends) = (own.build, own.cm, foe.time, foe.ends);
             let mut person = foe.person.clone();
-            let feet = (foe.at * M).at_height((Place::Street.floor(foe.at) + foe.up) * M);
+            let feet = (foe.at * M).at_height((site.floor(foe.at, foe.on) + foe.up) * M);
             person.goes(&build, &own.man.walk, feet, foe.faces);
             let hold = match foe.does {
                 Does::Waits | Does::Comes { .. } | Does::Covers => own.threatens(&person, foe.armed, high, foe.guard, foe.struck),
@@ -829,12 +849,12 @@ impl Fight {
                 Does::Flies { .. } | Does::Out => unreachable!("they are limp"),
             };
             let deep = foe.up < -0.02;
-            person.hold(&build, &hold, |at| (!deep).then(|| Place::Street.floor(at.ground() * (1.0 / M)) * M));
+            person.hold(&build, &hold, |at| if deep { None } else { site.tread(at.ground() * (1.0 / M), foe_on).map(|z| z * M) });
             for side in 0..2 {
                 let stands = person.stands_on(side);
                 if stands && !self.foes[k].stood[side] && !deep {
                     let at = person.sole(side) * (1.0 / M);
-                    events.push(Event::Step { at: heard(at.ground(), 0.0), wet: at.x.abs() < 4.0 });
+                    events.push(Event::Step { at: self.heard(at.ground(), foe_on, 0.0), wet: site.is_wet(at) });
                 }
                 self.foes[k].stood[side] = stands;
             }

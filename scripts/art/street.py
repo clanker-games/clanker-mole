@@ -42,12 +42,13 @@ def shop(s,L,z,h,st,x0,x1,glow,dx=None,n=4):
         x=x0+(x1-x0)*i/n;s.box(x-.05,-.04,z+.65,x+.05,.14,z+h-.85,m,ink=False)
     s.box(x0,-.03,z+h-1.35,x1,.14,z+h-1.28,m,ink=False)
 def side(s,r,k): m,L=SIDE[k](r);return s.at(m),L
+NINE=False # the street with Number 9 open and the hatch a hole, for the house: see nine.py
 def hatch(s,x,y,iron,dark,glow,rim):
     """His way down: an iron coal hatch standing open, warm from below."""
     z=.15
     s.box(x-.75,y-.75,z,x-.6,y+.75,z+.2,rim);s.box(x+.6,y-.75,z,x+.75,y+.75,z+.2,rim);s.box(x-.6,y-.75,z,x+.6,y-.6,z+.2,rim);s.box(x-.6,y+.6,z,x+.6,y+.75,z+.2,rim)
-    s.quad((x-.6,y-.6,z+.03),(x+.6,y-.6,z+.03),(x+.6,y+.6,z+.03),(x-.6,y+.6,z+.03),glow)
-    for i in range(3): s.box(x-.25,y+.1+i*.16,z+.04,x+.25,y+.15+i*.16,z+.06,dark,ink=False)
+    if not NINE: s.quad((x-.6,y-.6,z+.03),(x+.6,y-.6,z+.03),(x+.6,y+.6,z+.03),(x-.6,y+.6,z+.03),glow)
+    for i in range(0 if NINE else 3): s.box(x-.25,y+.1+i*.16,z+.04,x+.25,y+.15+i*.16,z+.06,dark,ink=False)
     with s.at(mv(x-.68,y,z+.2)@roty(-.32)):
         s.box(-.06,-.68,0,.02,.68,1.3,iron)
         for q in (.25,.62,1.0): s.box(-.0,-.6,q,.07,.6,q+.09,iron.k(1.25),ink=False)
@@ -129,6 +130,9 @@ def hanging(s,x,y,z,t,m,back,px=.07,sgn=-1):
 def pavements(s,m,kerb,y1=75):
     K=.15
     for a,b,c,d in ((-6.5,-18,-4,18),(4,-18,6.5,18),(-6.5,24,-4,y1),(4,24,6.5,y1),(-45,16,-6.5,18),(6.5,16,45,18),(-45,24,-6.5,26),(6.5,24,45,26)):
+        if NINE and (a,b)==(-6.5,-18): # a hole in it, .6 each way from the middle of the hatch
+            for e,f,g,h in ((a,b,c,1.0),(a,2.2,c,d),(a,1.0,-5.95,2.2),(-4.75,1.0,c,2.2)): s.box(e,f,-.05,g,h,K,m,ink=False)
+            continue
         s.box(a,b,-.05,c,d,K,m,ink=False)
     for a,b,c,d in ((-4.0,-18,-3.8,18),(3.8,-18,4,18),(-4,24,-3.8,y1),(3.8,24,4,y1),(-45,18,-3.8,18.2),(3.8,18,45,18.2),(-45,23.8,-3.8,24),(3.8,23.8,45,24)):
         s.box(a,b,-.05,c,d,K+.01,kerb,ink=False)

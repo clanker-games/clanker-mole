@@ -1,5 +1,6 @@
 """Black rain, second pass: the same corner gone foul. Matthew, 2026-12-30: "it should be more dirty and less picturesc"."""
 from street import *
+import street as at_street
 def shaft(s,x,y,m):
     P=[(x-.6,y-.6,.2),(x+.6,y-.6,.2),(x+.6,y+.6,.2),(x-.6,y+.6,.2),(x-.95,y-.95,2.6),(x+.95,y-.95,2.6),(x+.95,y+.95,2.6),(x-.95,y+.95,2.6)]
     m=m.w(flag=2)
@@ -94,9 +95,10 @@ def more_street(s,house,wood,iron,rust,amber,brick,plas,trim,kerb):
         s.tube((-.35,-.1,.95),(-.35,-.06,3.0),.05,iron);s.tube((.35,-.1,.95),(.35,-.06,3.0),.05,iron);s.box(-.5,-.37,-.62,-.1,-.35,-.2,M(170,140,60),ink=False)
     s.lamp((5.5,-8.9,1.9),4.0,(130,190,166),2.4)
     # BREAD, over a shop that is mostly shut
-    with s.at(mv(-6.42,-8.6,3.0)@rotz(math.pi/2)):
+    bread=3.6 if at_street.NINE else 0
+    with s.at(mv(-6.42,-8.6+bread,3.0)@rotz(math.pi/2)):
         s.box(-.1,-.1,0,s.wordw('BREAD',.075)+.2,0,.75,M(24,22,20));s.word('BREAD',.05,.64,.075,M(228,170,90,1),y=-.1,dep=.04)
-    s.lamp((-5.6,-7.6,2.7),4.2,(236,160,84),2.2)
+    s.lamp((-5.6,-7.6+bread,2.7),4.2,(236,160,84),2.2)
     # tram rails along the cross street, and the branch up to the Works
     r=M(74,70,62)
     for y in (20.3,21.7): s.box(-46,y-.04,0,46,y+.04,.03,r,ink=False)
@@ -144,12 +146,12 @@ def build(seed=4,near=False,more=False):
             a=x+q.uniform(-.25,.25);b=z+q.uniform(-.2,.2);m=q.choice(paper).k(q.uniform(.7,1.05));y=-.026-.004*k;c=q.uniform(.1,.3)
             s.quad((a,y,b),(a+w,y,b+.02),(a+w,y,b+h-c),(a,y,b+h),m);s.tri((a+w,y,b+h-c),(a+w*.45,y,b+h-.03),(a,y,b+h),m)
             for j in range(2): s.box(a+.07,y-.003,b+h*(.55-.2*j),a+w*q.uniform(.6,.88),y,b+h*(.62-.2*j),soot.k(2),ink=False)
-    def wall_dirt(L,z,h,bay,st,q,plaster,top=False):
+    def wall_dirt(L,z,h,bay,st,q,plaster,top=False,clear=()):
         n=max(1,int(round(L/bay)));bw=L/n;ww=bw*st['ww'];zs=z+h*st['sillh'];wh=h*st['wh']
         for i in range(n):
             x=i*bw+(bw-ww)/2
             if q.random()<.8: drip(x-.04,zs-.12,ww+.08,q.uniform(.3,.8),st['wall'].k(.6).w(surf=0),q)
-            v=q.random()
+            v=q.random() if i not in clear else 1
             if v<.13: board(x,zs,ww,wh,q)
             elif v<.22: s.quad((x+ww*.08,.225,zs+.08),(x+ww*.44,.225,zs+.1),(x+ww*.38,.225,zs+wh*.42),(x+ww*.12,.225,zs+wh*.3),soot.k(.4))  # a broken pane
             elif v<.30: s.quad((x+.05,.18,zs+.05),(x+ww-.05,.18,zs+.05),(x+ww-.05,.18,zs+wh*.7),(x+.05,.18,zs+wh*.75),q.choice(paper).k(.55)) # papered over
@@ -163,10 +165,12 @@ def build(seed=4,near=False,more=False):
     def pipe(x,z0,z1,q): # a down pipe that leaks
         s.tube((x,-.1,z0),(x,-.1,z1),.065,rust.k(.8),n=6);drip(x-.22,z0+(z1-z0)*.45,.44,min(2.6,(z1-z0)*.4),M(30,36,26),q,-.018)
         for z in np.arange(z0+.6,z1,1.7): s.box(x-.1,-.18,z,x+.1,0,z+.07,rust.k(.6),ink=False)
+    EDDA=(4,5,6,7)
     def house(r,floors,sides,wall,lit=.07,gr=None,lean=0,bay=1.75,first=3.4,h=2.75,seed=0,plaster=False,flat=False):
         q=random.Random(seed);st=dict(st0,wall=wall,shop=wood);cx,cy=(r[0]+r[2])/2,(r[1]+r[3])/2
         with s.at(mv(cx,cy)@roty(lean)@mv(-cx,-cy)):
-            z=.15;s.box(r[0]+.3,r[1]+.3,0,r[2]-.3,r[3]-.3,z+first,wall.k(.5))
+            z=.15;nine=at_street.NINE and r[:2]==(-17,-16)
+            if not nine: s.box(r[0]+.3,r[1]+.3,0,r[2]-.3,r[3]-.3,z+first,wall.k(.5))
             for k in SIDE:
                 c,L=side(s,r,k)
                 with c:
@@ -175,12 +179,16 @@ def build(seed=4,near=False,more=False):
                     else: s.box(0,0,z,L,.3,z+first,wall)
             z+=first
             for f in range(floors):
-                o=.05*(f+1);R=grow(r,o,sides);s.box(R[0]+.3,R[1]+.3,z-.01,R[2]-.3,R[3]-.3,z+h,wall.k(.5))
-                s.box(R[0]-.03,R[1]-.03,z-.1,R[2]+.03,R[3]+.03,z+.04,nosh(wall.k(.6).w(surf=0)))
+                o=.05*(f+1);R=grow(r,o,sides)
+                if not (nine and f==0): s.box(R[0]+.3,R[1]+.3,z-.01,R[2]-.3,R[3]-.3,z+h,wall.k(.5))
+                if nine and f<2: s.box(-6.75,R[1]-.03,z-.1,R[2]+.03,R[3]+.03,z+.04,nosh(wall.k(.6).w(surf=0)))
+                else: s.box(R[0]-.03,R[1]-.03,z-.1,R[2]+.03,R[3]+.03,z+.04,nosh(wall.k(.6).w(surf=0)))
                 for k in SIDE:
                     c,L=side(s,R,k)
                     with c:
-                        if k in sides: storey(s,L,z+.04,h-.04,bay,st,q,lambda i:(dim if q.random()<.75 else amber.k(.85)) if q.random()<lit else None);wall_dirt(L,z+.04,h-.04,bay,st,q,plaster);more and wall_worse(L,z+.04,h-.04,bay,st,seed*100+f)
+                        if k in sides and nine and f==0: # Edda's four windows are glass, with her lamp behind them
+                            storey(s,L,z+.04,h-.04,bay,st,random.Random(2),lambda i:M(232,186,112,0,cover=.12) if i in EDDA else None);wall_dirt(L,z+.04,h-.04,bay,st,q,plaster,clear=EDDA)
+                        elif k in sides: storey(s,L,z+.04,h-.04,bay,st,q,lambda i:(dim if q.random()<.75 else amber.k(.85)) if q.random()<lit else None);wall_dirt(L,z+.04,h-.04,bay,st,q,plaster);more and wall_worse(L,z+.04,h-.04,bay,st,seed*100+f)
                         else: s.box(0,0,z,L,.3,z+h,wall)
                 z+=h
             R=grow(r,.05*floors+.12,sides)
@@ -219,7 +227,23 @@ def build(seed=4,near=False,more=False):
         for i in range(4): s.box(10.6+1.75*i,-.1,z+.7,12.2+1.75*i,-.03,z+h-.95,tinm.k(.62+.1*(i%2)),ink=False) # shut up with tin
         for x in (11.0,13.4,15.6): bill(x,z+1.0,q)
         tide(L,q)
-    house((-17,-16,-6.5,3.2),6,'E',brick[2],seed=5,lit=.06,lean=.02,gr={'E':shut})
+    def number9(L,z,h,st,q): # the shut shop where it was, and a front door that opens, x from 8.25 to 9.75 along the wall
+        w=st['wall'];s.box(0,0,z,8.25,.3,z+h,w,ink=False);s.box(9.75,0,z,10.5,.3,z+h,w,ink=False);s.box(8.25,0,z+2.5,9.75,.3,z+h,w,ink=False)
+        with s.at(mv(10.5,0)): shop(s,8.7,z,h,st,0,7,M(20,24,22),n=4)
+        for i in range(4): s.box(10.6+1.75*i,-.1,z+.7,12.2+1.75*i,-.03,z+h-.95,tinm.k(.62+.1*(i%2)),ink=False)
+        for x in (11.0,13.4,15.6,6.6,3.1): bill(x,z+1.0,q)
+        for x in (1.0,3.9): # two windows of the ground floor, boarded up
+            s.box(x,-.03,z+.95,x+1.0,0,z+2.35,wood.k(.6),ink=False);s.box(x-.1,-.1,z+.83,x+1.1,0,z+.95,trim.k(.8),ink=False);board(x,z+.95,1.0,1.4,q)
+        tide(L,q,skip=((8.1,9.9),));fr=trim.k(.9)
+        for a,b in ((8.07,8.25),(9.75,9.93)): s.box(a,-.14,z,b,.02,z+2.66,fr)
+        s.box(8.0,-.2,z+2.5,10.0,.02,z+2.72,fr);s.box(8.05,-.34,z-.02,9.95,.0,z+.02,kerb.k(.9),ink=False)
+        s.box(8.72,-.1,z+2.76,9.28,-.02,z+3.28,M(22,26,30),ink=False);n9=M(226,206,160,1) # a 9 is a 6 the other way up
+        for j,row in enumerate(reversed(FONT['6'].split())):
+            for i,c in enumerate(reversed(row)):
+                if c=='1': s.box(8.84+.064*i,-.12,z+3.22-.06*(j+1),8.84+.064*(i+1),-.1,z+3.22-.06*j,n9,ink=False)
+        s.box(9.98,-.34,z+2.35,10.22,-.1,z+2.6,amber,ink=False);s.box(9.94,-.38,z+2.6,10.26,-.06,z+2.66,iron,ink=False);s.box(10.07,-.1,z+2.45,10.13,0,z+2.5,iron,ink=False)
+    if at_street.NINE: house((-17,-16,-6.5,3.2),6,'E',brick[2],seed=5,lit=.06,lean=0,gr={'E':number9});s.lamp((-5.9,-6.0,2.35),4.2,(240,172,90),2.5)
+    else: house((-17,-16,-6.5,3.2),6,'E',brick[2],seed=5,lit=.06,lean=.02,gr={'E':shut})
     def valves(L,z,h,st,q):
         shop2(L,z,h,st,2.2,9.2,M(76,112,98,1).k(.72),4,M(76,112,98,1).k(.72),q)
         for i in range(6): x=2.6+i*1.1;s.cyl(x,.0,z+.7,z+1.0,.09,valve if i not in (1,4) else dead,n=6,ink=False);s.box(x-.14,-.02,z+.62,x+.14,.1,z+.72,wood,ink=False)
@@ -350,7 +374,12 @@ def build(seed=4,near=False,more=False):
     with s.at(mv(-6.05,3.1,.15)): s.box(-.4,-.5,0,.5,.55,.06,paper[1].k(.6))
     more_street(s,house,wood,iron,rust,amber,brick,plas,trim,kerb)
     mirror(s,-9,36,lamps=(0,1))
-    s.quad((-46,-18,-.012 if not more else -.045),(46,-18,-.012 if not more else -.045),(46,75,-.012 if not more else -.045),(-46,75,-.012 if not more else -.045),M(47,47,36,cover=.52))
+    if at_street.NINE:
+        for a,b,c,d in ((-4,-18,46,75),(-46,18,-4,75)): s.quad((a,b,-.012),(c,b,-.012),(c,d,-.012),(a,d,-.012),M(47,47,36,cover=.52))
+        # and nothing lies over the hole, or hangs upside down in it
+        over=lambda t:all(-5.98<t[i]<-4.72 and .97<t[i+1]<2.23 for i in (0,3,6)) and (max(t[2],t[5],t[8])<-.02 or .149<min(t[2],t[5],t[8]) and max(t[2],t[5],t[8])<.2)
+        s.t=[t for t in s.t if not over(t)]
+    else: s.quad((-46,-18,-.012 if not more else -.045),(46,-18,-.012 if not more else -.045),(46,75,-.012 if not more else -.045),(-46,75,-.012 if not more else -.045),M(47,47,36,cover=.52))
     if more: worse(s)
     s.p=dict(light=(.5,-.8,.3),lit=(56,66,58,90),shade=(25,31,28,112),haze=(48,54,47,242,6,88),sky=(24,28,26,50,56,49),glow=(4,1.35),finish=(1.09,.92,240,214,160,24,12,22,20,44))
     return s

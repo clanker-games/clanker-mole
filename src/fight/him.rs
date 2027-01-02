@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use super::foe::{Does, How, Met};
 use super::numbers::{Arm, Begin, Tuning};
-use super::{ARM, BLOCK, DODGE, Event, Fight, HURRY, Phase, PuffKind, SWIPE, UNDER, heard, turned};
+use super::site::Site;
+use super::{ARM, BLOCK, DODGE, Event, Fight, HURRY, Phase, PuffKind, SWIPE, UNDER, turned};
 use crate::man::{Man, wrapped};
 use crate::moves::{self, Body};
 use crate::place::{M, Place};
@@ -63,6 +64,8 @@ pub enum Want {
 pub struct Him {
     /// Where he is, how he is held, and the eye behind him.
     pub man: Man,
+    /// The height of the ground he is on.
+    pub on: f32,
     /// What his body is, for the picture.
     pub run: Run,
     pub arm: Arm,
@@ -94,11 +97,19 @@ pub struct Him {
 
 impl Him {
     pub fn new(set: &Begin, t: &Tuning, at: Vec2, faces: f32) -> Him {
-        let mut man = Man::new(Place::Street, at, faces);
+        Him::placed(set, t, at.at_height(Place::Street.floor(at)), faces)
+    }
+
+    pub fn placed(set: &Begin, t: &Tuning, place: Vec3, faces: f32) -> Him {
+        let mut man = Man::new(Place::Street, place.ground(), faces);
+        if place.z != Place::Street.floor(place.ground()) {
+            man.stands_on(place.z);
+        }
         (man.back, man.pitch) = (t.eye.back, 0.13);
         let full = t.bars.full;
         let mut him = Him {
             man,
+            on: place.z,
             run: Run::new(&crate::Tuning::default().rules, &[]),
             arm: set.arm,
             act: Act::Free,
@@ -345,7 +356,7 @@ impl Fight {
                         let harm = rip.harm * (1.0 + t.bars.wounds_harm * self.him.share(WOUNDS, t)) * self.him.harm(t);
                         let at = self.foes[k].at;
                         self.hurts_foe(k, harm, How::Rip, events);
-                        events.push(Event::Rips { at: heard(at, 1.2) });
+                        events.push(Event::Rips { at: self.heard(at, self.him.on, 1.2) });
                         self.jolts(8.0, 0.8);
                     }
                 }
@@ -365,7 +376,7 @@ impl Fight {
                     1.0 - (1.0 - x) * (1.0 - x)
                 };
                 let by = way * (far * (gone(time) - gone(was)));
-                self.him.man.at = self.go(self.him.man.at, by);
+                self.him.man.at = self.go(self.him.man.at, self.him.on, by);
                 if time > ends {
                     self.him.begins(Act::Free);
                 }
@@ -389,7 +400,7 @@ impl Fight {
                     let share = (time / 0.24).clamp(0.0, 1.0);
                     self.him.man.faces = turned(self.him.man.faces, way.angle(), 0.3, 0.3);
                     let at = self.him.man.at + Vec2::from_angle(self.him.man.faces) * (0.72 + 0.16 * share);
-                    self.foes[k].at = if self.open(at) { at } else { self.foes[k].at };
+                    self.foes[k].at = if self.open(at, self.foes[k].on) { at } else { self.foes[k].at };
                     if time >= 0.24 {
                         let fast = t.hand.throw * self.him.weight(t) / self.kind(k).weight;
                         self.him.act = Act::Hurls { who: None, way };
@@ -446,7 +457,7 @@ impl Fight {
                         if self.foes[k].lives() {
                             self.is_thrown(k, way * (t.metal.throw * (0.6 + 0.4 * much) * self.him.weight(t) / self.kind(k).weight), 1.7, events);
                         }
-                        events.push(Event::Fist { at: heard(at, 1.1) });
+                        events.push(Event::Fist { at: self.heard(at, self.him.on, 1.1) });
                         self.jolts(8.0 + 4.0 * much, 0.9 + 0.3 * much);
                     }
                 }
@@ -473,7 +484,7 @@ impl Fight {
             Act::Hurt { ends, .. } => {
                 let back = Vec2::from_angle(self.him.man.faces) * -0.3;
                 let gone = |time: f32| (time / 0.2).clamp(0.0, 1.0);
-                self.him.man.at = self.go(self.him.man.at, back * (gone(time) - gone(was)));
+                self.him.man.at = self.go(self.him.man.at, self.him.on, back * (gone(time) - gone(was)));
                 if time > ends {
                     self.him.begins(Act::Free);
                 }
@@ -622,7 +633,7 @@ impl Fight {
             match self.hurts_foe(k, harm, How::Claw { last: n == 2 }, events) {
                 Met::Guard => {
                     self.him.begins(Act::Rebounds);
-                    events.push(Event::Guarded { at: heard(at, 1.3) });
+                    events.push(Event::Guarded { at: self.heard(at, self.him.on, 1.3) });
                     self.jolts(4.0, 0.35);
                     let beats = match self.him.arm {
                         Arm::Hand => "{arm} takes a man by the collar, guard or not.",
@@ -633,7 +644,7 @@ impl Fight {
                 }
                 Met::Hit => {
                     met = true;
-                    events.push(Event::Claws { at: heard(at, 1.2) });
+                    events.push(Event::Claws { at: self.heard(at, self.him.on, 1.2) });
                 }
                 Met::Nothing => {}
             }
@@ -649,7 +660,7 @@ impl Fight {
         let blow = moves::Blow { lands, ends: 1.0, far };
         let by = blow.gone(self.him.time) - blow.gone(self.him.time - DT);
         let man = &self.him.man;
-        let to = self.go(man.at, Vec2::from_angle(man.faces) * by);
+        let to = self.go(man.at, self.him.on, Vec2::from_angle(man.faces) * by);
         let near = self.foes.iter().any(|foe| foe.stands() && foe.at.distance(to) < 0.74 && foe.at.distance(to) < foe.at.distance(man.at));
         if !near {
             self.him.man.at = to;
@@ -663,7 +674,7 @@ impl Fight {
     fn heads(&mut self, to: Vec2, share: f32) {
         let vel = self.him.man.vel + (to - self.him.man.vel) * share;
         let was = self.him.man.at;
-        let at = self.go(was, vel * DT);
+        let at = self.go(was, self.him.on, vel * DT);
         self.him.man.at = at;
         self.him.man.vel = if vel.length() < 0.03 { Vec2::ZERO } else { (at - was) * (1.0 / DT) };
     }
@@ -721,7 +732,7 @@ impl Fight {
                 let harm = t.hand.rip_harm * self.him.harm(t);
                 let at = self.foes[who].at;
                 self.hurts_foe(who, harm, How::Held, events);
-                events.push(Event::Claws { at: heard(at, 1.2) });
+                events.push(Event::Claws { at: self.heard(at, self.him.on, 1.2) });
                 self.moves_bar(ANGER, t.bars.anger_strikes, events);
                 self.jolts(4.0, 0.3);
                 if !self.foes[who].lives() {
@@ -744,7 +755,7 @@ impl Fight {
         self.heads(pace, 0.14);
         let man = &self.him.man;
         let at = man.at + Vec2::from_angle(man.faces) * 0.74;
-        if self.open(at) {
+        if self.open(at, self.him.on) {
             self.foes[who].at = at;
         }
         self.foes[who].faces = wrapped(man.faces + std::f32::consts::PI);
@@ -829,7 +840,7 @@ impl Fight {
         let own = crate::draw::hash(self.tick * 7);
         let off = Vec2::from_angle(own * 6.2) * (wide * crate::draw::hash(self.tick * 7 + 1));
         let at = self.him.man.at + off;
-        self.puffs(PuffKind::Dirt, at.at_height(Place::Street.floor(at)), off);
+        self.puffs(PuffKind::Dirt, at.at_height(self.site.floor(at, self.him.on)), off);
     }
 
     fn goes_under(&mut self, events: &mut Vec<Event>, t: &Tuning) {
@@ -863,7 +874,7 @@ impl Fight {
             }
             let back = Vec2::from_angle(self.foes[k].faces) * -1.0;
             let spots = [back, back.perpendicular(), back.perpendicular() * -1.0, back * -1.0];
-            let to = spots.into_iter().map(|way| me + way * 1.15).find(|&at| self.open(at)).unwrap_or(me);
+            let to = spots.into_iter().map(|way| me + way * 1.15).find(|&at| self.open(at, self.him.on)).unwrap_or(me);
             self.him.man.at = to;
             self.him.man.faces = (me - to).angle();
             self.him.edge = Some((k, t.under.stuck - 0.3));
@@ -874,7 +885,7 @@ impl Fight {
         for k in 0..7 {
             let off = Vec2::from_angle(k as f32 * 0.9) * 0.3;
             let at = self.him.man.at + off;
-            self.puffs(PuffKind::Dirt, at.at_height(Place::Street.floor(at)), off * 2.0);
+            self.puffs(PuffKind::Dirt, at.at_height(self.site.floor(at, self.him.on)), off * 2.0);
         }
         self.him.man.vel = Vec2::ZERO;
         self.him.begins(Act::Bursts { pulled: who.is_some() });
@@ -910,7 +921,7 @@ impl Fight {
             && off.abs() < 1.15
         {
             self.hurts_foe(who, harm * 5.0, How::Shield, events);
-            events.push(Event::Claws { at: heard(self.foes[who].at, 1.2) });
+            events.push(Event::Claws { at: self.heard(self.foes[who].at, self.him.on, 1.2) });
             self.jolts(5.0, 0.4);
             if !self.foes[who].lives() {
                 self.him.begins(Act::Free);
@@ -926,7 +937,7 @@ impl Fight {
                 self.him.breath = (self.him.breath + 15.0).min(self.him.most(&t));
                 self.moves_bar(ANGER, -t.bars.anger_perfect, events);
                 let open = self.kind(k).open;
-                let at = (me + from * 0.55).at_height(Place::Street.floor(me) + 1.35);
+                let at = (me + from * 0.55).at_height(self.site.floor(me, self.him.on) + 1.35);
                 self.puffs(PuffKind::Sparks, at, from);
                 events.push(Event::Perfect);
                 self.jolts(9.0, 0.5);
@@ -944,7 +955,7 @@ impl Fight {
             self.score.blocked += 1;
             self.him.bars[WOUNDS] = (self.him.bars[WOUNDS] + harm * leak).min(t.bars.full);
             self.spends(harm * t.him.block_breath, events);
-            self.him.man.at = self.go(me, from * -0.16);
+            self.him.man.at = self.go(me, self.him.on, from * -0.16);
             events.push(Event::Blocked);
             self.jolts(4.0, 0.35);
             if self.him.winded {
@@ -961,7 +972,7 @@ impl Fight {
         let harm = harm * if drawn { t.metal.takes } else { 1.0 };
         self.him.bars[WOUNDS] = (self.him.bars[WOUNDS] + harm).min(t.bars.full);
         self.moves_bar(ANGER, harm * t.bars.anger_struck, events);
-        let at = (me + from * 0.2).at_height(Place::Street.floor(me) + 1.3);
+        let at = (me + from * 0.2).at_height(self.site.floor(me, self.him.on) + 1.3);
         self.puffs(PuffKind::Blood, at, from * -1.0);
         events.push(Event::Hurt);
         self.jolts(6.0, 0.9);
@@ -1003,16 +1014,23 @@ impl Fight {
 
     pub fn him_is_held(&mut self, events: &mut Vec<Event>) {
         let t = &self.tuning;
+        let site = self.site;
+        if self.him.act != Act::Down {
+            self.him.on = site.floor(self.him.man.at, self.him.on);
+        }
+        let on = self.him.on;
+        if site == Site::House {
+            self.him.man.on = Some(on);
+        }
         let him = &self.him;
         let (man, own, time) = (&him.man, him.body(), him.time);
         let (build, cm) = (own.build, own.cm);
         if him.act == Act::Down {
-            let ground = Place::Street;
-            self.him.man.person.lies(&build, 9.8 * M, |from, to, thick| meets(ground, from, to, thick));
+            self.him.man.person.lies(&build, 9.8 * M, |from, to, thick| site.meets(from, to, thick));
             return;
         }
         let hurt = ((him.share(WOUNDS, t) - 0.45) * 1.3).clamp(0.0, 0.7);
-        let feet = (man.at * M).at_height((Place::Street.floor(man.at) + man.up) * M);
+        let feet = (man.at * M).at_height((site.floor(man.at, him.on) + man.up) * M);
         let mut person = man.person.clone();
         person.goes(&build, &own.walk(hurt), feet, man.faces);
         let blow = |lands: f32, ends: f32, far: f32| moves::Blow { lands, ends, far: far * 100.0 * cm };
@@ -1043,12 +1061,12 @@ impl Fight {
             Act::Down => unreachable!("it is seen to above"),
         };
         let deep = man.up < -0.02;
-        person.hold(&build, &hold, |at| (!deep).then(|| Place::Street.floor(at.ground() * (1.0 / M)) * M));
+        person.hold(&build, &hold, |at| if deep { None } else { site.tread(at.ground() * (1.0 / M), on).map(|z| z * M) });
         for side in 0..2 {
             let stands = person.stands_on(side);
             if stands && !self.him.stood[side] && !deep {
                 let at = person.sole(side) * (1.0 / M);
-                events.push(Event::Step { at: heard(at.ground(), 0.0), wet: at.x.abs() < 4.0 });
+                events.push(Event::Step { at: self.heard(at.ground(), on, 0.0), wet: site.is_wet(at) });
             }
             self.him.stood[side] = stands;
         }

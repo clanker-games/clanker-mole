@@ -38,6 +38,16 @@ impl Ground {
         self.at(at) == b'#'
     }
 
+    /// Whether a man can stand there.
+    pub fn walks(&self, at: Vec2) -> bool {
+        matches!(self.at(at), b'.' | b'x')
+    }
+
+    /// Whether the eye can be there.
+    pub fn sees(&self, at: Vec2) -> bool {
+        matches!(self.at(at), b'.' | b'o')
+    }
+
     fn at(&self, at: Vec2) -> u8 {
         let (x, y) = ((at.x - self.west) / self.cell, (at.y - self.north) / self.cell);
         if x < 0.0 || y < 0.0 {

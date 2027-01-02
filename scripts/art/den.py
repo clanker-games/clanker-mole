@@ -32,7 +32,8 @@ def face(k):
     for i in range(9): s.ball(q.uniform(-1.2,1.2),q.uniform(.0,.55),.06,q.uniform(.1,.24),earth.k(q.uniform(.8,1.25)),n=6,k=4)
     for i in range(4): s.tube((q.uniform(-1,1),-.1,q.uniform(1.5,2.2)),(q.uniform(-1,1),.12,q.uniform(1.0,1.6)),.012,M(52,42,32),n=3)
     return s
-def build():
+def build(nine=False):
+    """`nine`: with the real way up to the street over the ladder, which nine.py makes."""
     s=Scene();q=random.Random(5)
     br=s.surface(3,.4,.16,.03,.35,-.7);ea=s.surface(1,.35,0,0,.18,-.22);pk=s.surface(3,1.8,.24,.03,.4,-.8)
     earth=M(48,42,34,surf=ea);brick=M(41,37,32,surf=br);floor=M(46,40,32,surf=ea);wood=M(52,43,33);woodd=M(36,30,25);iron=M(34,38,42);brass=M(84,68,42);cloth=M(50,44,38);teal=M(120,176,156,1);amber=M(240,180,92,1);valve=M(240,110,44,1);red=M(236,48,34,1);mould=M(24,28,22);paper=M(112,106,88)
@@ -43,7 +44,12 @@ def build():
     arc=[(-W*math.cos(math.pi*a/k),H+2.3*math.sin(math.pi*a/k)) for a in range(k+1)]
     for x in (-W,W): s.quad((x,0,0),(x,D,0),(x,D,H),(x,0,H),brick)
     for a in range(k):
-        A,B=arc[a],arc[a+1];s.quad((A[0],0,A[1]),(A[0],D,A[1]),(B[0],D,B[1]),(B[0],0,B[1]),brick.k(.92))
+        A,B=arc[a],arc[a+1]
+        if nine and B[0]>2.03 and A[0]<3.27: # open where the way up goes through it
+            on=lambda x:A[1]+(B[1]-A[1])*(x-A[0])/(B[0]-A[0])
+            for x0,x1,y0,y1 in ((A[0],B[0],0,4.94),(A[0],B[0],6.22,D),(A[0],max(A[0],2.03),4.94,6.22),(min(B[0],3.27),B[0],4.94,6.22)):
+                if x1-x0>.01: s.quad((x0,y0,on(x0)),(x0,y1,on(x0)),(x1,y1,on(x1)),(x1,y0,on(x1)),brick.k(.92))
+        else: s.quad((A[0],0,A[1]),(A[0],D,A[1]),(B[0],D,B[1]),(B[0],0,B[1]),brick.k(.92))
         for yy in (2.2,4.4): # ribs
             s.quad((A[0]*.95,yy,A[1]*.97),(A[0]*.95,yy+.35,A[1]*.97),(B[0]*.95,yy+.35,B[1]*.97),(B[0]*.95,yy,B[1]*.97),brick.k(1.05));s.quad((A[0]*.95,yy,A[1]*.97),(B[0]*.95,yy,B[1]*.97),(B[0],yy,B[1]),(A[0],yy,A[1]),brick.k(.8))
         for yy,o in ((D,1),(0,-1)):
@@ -101,14 +107,14 @@ def build():
     s.tube((-.1,2.8,3.7),(-.06,2.8,2.7),.014,iron,n=3);s.cyl(-.06,2.8,2.58,2.7,.045,iron,n=6);s.ball(-.06,2.8,2.5,.085,amber,n=7,k=4);s.lamp((-.1,2.8,2.35),5.4,(236,172,96),2.9)
     # the ladder up to the street, blue light and rain coming down it
     X,Y=2.65,5.6
-    s.box(X-.62,Y-.62,2.55,X+.62,Y+.62,3.9,M(22,26,30));s.quad((X-.5,Y-.5,2.54),(X+.5,Y-.5,2.54),(X+.5,Y+.5,2.54),(X-.5,Y+.5,2.54),M(110,170,196,1))
-    for x in (-.24,.24): s.box(X+x-.04,Y+.3,0,X+x+.04,Y+.38,2.7,wood)
-    for i in range(8): s.box(X-.24,Y+.3,.3+i*.3,X+.24,Y+.36,.36+i*.3,wood.k(1.15),ink=False)
+    if not nine: s.box(X-.62,Y-.62,2.55,X+.62,Y+.62,3.9,M(22,26,30));s.quad((X-.5,Y-.5,2.54),(X+.5,Y-.5,2.54),(X+.5,Y+.5,2.54),(X-.5,Y+.5,2.54),M(110,170,196,1))
+    for x in (() if nine else (-.24,.24)): s.box(X+x-.04,Y+.3,0,X+x+.04,Y+.38,2.7,wood)
+    for i in range(0 if nine else 8): s.box(X-.24,Y+.3,.3+i*.3,X+.24,Y+.36,.36+i*.3,wood.k(1.15),ink=False)
     for z0,z1,c in ((0,1.3,.05),(1.3,2.54,.11)):
         a0=.5+.22*(1-z0/2.54);a1=.5+.22*(1-z1/2.54);P=[(X+dx*a0,Y+dy*a0,z0+.02) for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1))]+[(X+dx*a1,Y+dy*a1,z1) for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1))]
         for i in range(4): j=(i+1)%4;s.quad(P[i],P[j],P[j+4],P[i+4],M(120,176,200,1,cover=c,flag=2))
     for i in range(26): q.uniform(0,1);q.uniform(0,1);q.uniform(0,1)   # the drops fall in the game: src/den.rs
-    s.lamp((X,Y-.1,2.3),3.2,(110,170,200),3.4,(0,0,-1),.5,.9)
+    if not nine: s.lamp((X,Y-.1,2.3),3.2,(110,170,200),3.4,(0,0,-1),.5,.9)
     s.tube((-1.75,.55,0),(-1.95,.3,1.35),.03,wood);s.box(-1.96,.2,.0,-1.66,.5,.3,iron.k(1.6))
     # ---- filth. On the end wall (y=6.5) and the sides: damp, mould, streaks, soot over the stove
     W=4.2;end=6.46
@@ -161,5 +167,6 @@ def build():
     s.hexa([(-4.12,4.0,.55),(-3.92,4.0,.5),(-3.92,4.6,.5),(-4.12,4.6,.55),(-4.16,4.2,1.75),(-4.02,4.2,1.72),(-4.02,4.4,1.72),(-4.16,4.4,1.75)],M(34,32,30))
     for x,y,a in ((-1.35,1.25,.9),(1.25,4.75,2.4)):
         with s.at(mv(x,y,.03)@rotz(a)): s.ball(0,0,.07,.075,M(24,21,20),n=6,k=4);s.ball(0,.1,.06,.045,M(26,23,21),n=6,k=4);s.tube((0,-.06,.04),(.05,-.27,.015),.009,M(74,52,48),n=3)
+    if nine: s.t=[t for t in s.t if not any(2.05<t[i]<3.25 and 4.96<t[i+1]<6.2 and t[i+2]>2.5 for i in (0,3,6))]
     s.p=dict(light=(.3,-.8,.6),lit=(30,31,28,150),shade=(15,17,15,150),haze=(26,28,23,150,4,17),sky=(8,9,8,8,9,8),glow=(4,1.2),finish=(1.1,.92,240,214,160,20,14,18,16,46))
     return s
