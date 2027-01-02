@@ -2142,7 +2142,7 @@ pub const ROOM_LAMPS: &[Bulb] = &[
 ];
 
 pub const CELLAR_LAMPS: &[Bulb] = &[
-    Bulb { at: [-209.6, 406.4, -27.2], reach: 166.4, color: [128, 176, 190], strength: 3.00, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
+    Bulb { at: [-227.2, 406.4, -30.4], reach: 172.8, color: [118, 164, 180], strength: 2.60, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
     Bulb { at: [-246.4, 384.0, -28.8], reach: 140.8, color: [118, 164, 180], strength: 1.90, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
     Bulb { at: [-443.2, 432.0, -89.6], reach: 124.8, color: [244, 112, 46], strength: 2.40, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
     Bulb { at: [-476.8, 256.0, -35.8], reach: 160.0, color: [226, 160, 84], strength: 2.80, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },

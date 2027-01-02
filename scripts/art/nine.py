@@ -199,6 +199,7 @@ def room():
         with s.at(mv(.42,-.24,.8)@rotz(.3)): s.box(-.09,-.065,0,.09,.065,.022,M(112,34,28));s.box(-.082,-.06,.004,.086,.06,.018,p['sheet'],ink=False)   # the little book of numbers
         s.box(.28,-.38,.8,.43,-.368,.812,M(196,150,60),ink=False);s.box(-.12,-.06,.797,.1,.07,.87,M(140,98,56),ink=False)
     block(tx-.62,ty-.45,tx+.62,ty+.45,Z,Z+.8)
+    block(tx-.28,ty-.28,tx+.28,ty+.28,Z+1.68,Z+1.98,True)   # the lamp's shade, for the eye
     def seat(x,y,a,m):
         with s.at(mv(x,y,Z)@rotz(a)):
             s.box(-.21,-.2,.42,.21,.22,.47,m);[s.box(u-.02,v-.02,0,u+.02,v+.02,.42,m.k(.8)) for u in (-.18,.18) for v in (-.17,.19)];[s.box(u-.02,-.2,.47,u+.02,-.16,.98,m.k(.9)) for u in (-.18,0,.18)];s.box(-.2,-.21,.9,.2,-.15,1.02,m)
@@ -209,7 +210,7 @@ def room():
     x,y=-11.55,-3.1
     s.box(x-.45,y-.5,Z,x+.5,y+.5,Z+.03,iron.k(1.1),ink=False);s.box(x-.3,y-.36,Z+.18,x+.3,y+.36,Z+.82,iron.k(.9));s.box(x-.35,y-.41,Z+.82,x+.35,y+.41,Z+.88,iron.k(1.2));[s.box(x+u-.03,y+v-.03,Z+.03,x+u+.03,y+v+.03,Z+.18,iron,ink=False) for u in (-.24,.24) for v in (-.3,.3)]
     s.box(x+.3,y-.18,Z+.32,x+.31,y+.18,Z+.6,M(240,110,44,1),ink=False);[s.box(x+.305,y-.2,Z+.34+.08*i,x+.33,y+.2,Z+.365+.08*i,iron,ink=False) for i in range(4)];s.tube((x-.1,y,Z+.88),(x-.1,y,T),.08,iron.k(1.1),n=8)
-    s.cyl(x+.1,y+.18,Z+.88,Z+1.06,.12,brass.k(1.1),.09,n=9);s.tube((x+.2,y+.2,Z+.95),(x+.33,y+.24,Z+1.06),.022,brass);s.lamp((x+.9,y,Z+.55),3.2,(244,116,48),2.4);block(x-.55,y-.45,x+.36,y+.45,Z,Z+.9)
+    s.cyl(x+.1,y+.18,Z+.88,Z+1.06,.12,brass.k(1.1),.09,n=9);s.tube((x+.2,y+.2,Z+.95),(x+.33,y+.24,Z+1.06),.022,brass);s.lamp((x+.9,y,Z+.55),3.2,(244,116,48),2.4);block(x-.55,y-.45,x+.36,y+.45,Z,Z+.9);block(x-.2,y-.1,x,y+.1,Z+.88,T,True)
     s.cyl(x+.15,y-.75,Z,Z+.3,.13,iron.k(1.6),.17,n=10);s.ball(x+.15,y-.75,Z+.2,.1,p['coal'],n=6,k=4);block(x-.05,y-.95,x+.35,y-.55,Z,Z+.34)
     # a dresser with plates
     x,y=-11.0,RN-.24
@@ -290,14 +291,14 @@ def cellar():
     block(bx-.05,CS,CX,by,Z,Z+1.15)
     # the chute up to the pavement: the only light from outside
     y0,y1=-13.3,-12.1
-    s.quad((CX,y0,-1.55),(CX,y1,-1.55),(-5.1,y1,.1),(-5.1,y0,.1),iron.k(1.5));s.quad((CX,y0,-.55),(CX,y1,-.55),(-5.1,y1,.12),(-5.1,y0,.12),brick.k(.8))
-    for y in (y0,y1): s.tri((CX,y,-1.55),(-5.1,y,.1),(CX,y,-.55),brick.k(.7))
-    s.quad((-5.45,y0,-.55),(-5.45,y1,-.55),(-5.45,y1,.1),(-5.45,y0,.1),M(50,70,76,1));[s.box(-5.55,y0+.2*i,-.6,-5.5,y0+.03+.2*i,.1,iron,ink=False) for i in range(1,6)]
-    s.lamp((CX-.35,-12.7,-.85),5.2,(128,176,190),3.0);s.lamp((CX-1.5,-12.0,-.9),4.4,(118,164,180),1.9)
+    s.quad((CX,y0,-1.55),(CX,y1,-1.55),(-5.1,y1,.1),(-5.1,y0,.1),iron.k(.45));s.quad((CX,y0,-.55),(CX,y1,-.55),(-5.1,y1,.12),(-5.1,y0,.12),brick.k(.45))
+    for y in (y0,y1): s.tri((CX,y,-1.55),(-5.1,y,.1),(CX,y,-.55),brick.k(.4))
+    s.quad((-5.45,y0,-.55),(-5.45,y1,-.55),(-5.45,y1,.1),(-5.45,y0,.1),M(34,44,48));[s.box(-5.55,y0+.2*i,-.6,-5.5,y0+.03+.2*i,.1,iron,ink=False) for i in range(1,6)]
+    s.lamp((CX-.9,-12.7,-.95),5.4,(118,164,180),2.6);s.lamp((CX-1.5,-12.0,-.9),4.4,(118,164,180),1.9)
     # the copper where the house does its washing, still warm
     x,y=-15.35,-13.5
     s.box(x-.75,y-.75,Z,x+.75,y+.75,Z+.95,brick.k(1.15));s.cyl(x,y,Z+.95,Z+1.05,.55,M(112,70,44),.58,n=12);s.cyl(x,y,Z+1.0,Z+1.02,.5,M(60,70,70),n=12);s.box(x+.75,y-.22,Z+.16,x+.77,y+.22,Z+.5,M(240,104,42,1),ink=False);[s.box(x+.77,y-.24,Z+.18+.09*i,x+.79,y+.24,Z+.2+.09*i,iron,ink=False) for i in range(4)]
-    s.tube((x-.3,y-.3,Z+.95),(x-.3,y-.3,T),.1,iron.k(1.1),n=8);s.lamp((x+1.5,y,Z+.6),3.9,(244,112,46),2.4);block(x-.8,y-.8,x+.8,y+.8,Z,Z+1.05)
+    s.tube((x-.3,y-.3,Z+.95),(x-.3,y-.3,T),.1,iron.k(1.1),n=8);s.lamp((x+1.5,y,Z+.6),3.9,(244,112,46),2.4);block(x-.8,y-.8,x+.8,y+.8,Z,Z+1.05);block(x-.4,y-.4,x-.2,y-.2,Z+1.0,T,True)
     with s.at(mv(-14.05,-14.25,Z)): s.cyl(0,0,0,.5,.3,wood.k(1.1),.34,n=10);s.cyl(0,0,.1,.14,.325,iron,n=10);s.cyl(0,0,.36,.4,.345,iron,n=10);s.cyl(0,0,.44,.45,.31,M(56,64,62),n=10)
     block(-14.4,-14.6,-13.7,-13.9,Z,Z+.55)
     # shelves along the south wall, jars and tins; a bench with a vice
