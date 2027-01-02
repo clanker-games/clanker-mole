@@ -7,7 +7,7 @@ use super::ground::Room;
 use super::{House, ladder};
 use crate::CANVAS_SIZE;
 use crate::fight::card::{self, AMBER, BACK, WORSE, faded, middle};
-use crate::fight::him::{Act, FATIGUE, WOUNDS};
+use crate::fight::him::Act;
 use crate::fight::{Fight, Phase};
 use crate::hud::INK;
 use crate::letters::{HUGE, SAID, TITLE};
@@ -33,14 +33,13 @@ pub fn draw(d: &mut DrawList, house: &House) {
     if let Some(bench) = fight.bench {
         return card::card(d, fight, bench.row);
     }
-    let full = fight.tuning.bars.full;
     if fights {
         card::health(d, fight);
         card::stars(d, fight);
         card::warnings(d, fight);
     }
-    // Hurt or tired, he sees how much so.
-    if fights || fight.him.bars[WOUNDS] > fight.set.wounds + 0.5 || fight.him.bars[FATIGUE] > full * 0.6 {
+    // And for a moment after it, what it cost him.
+    if fights || matches!(fight.phase, Phase::Won { since } | Phase::Lost { since } if since < 5.0) {
         card::bars(d, fight);
     }
     if fights || fight.him.breath < fight.him.most(&fight.tuning) - 1.0 {
@@ -50,7 +49,7 @@ pub fn draw(d: &mut DrawList, house: &House) {
         card::hints(d, fight);
     }
     if let Some((words, left)) = &fight.tells
-        && !matches!(fight.phase, Phase::Lost { .. })
+        && (fight.phase == Phase::Fights || matches!(fight.phase, Phase::Won { since } if since > 4.5))
     {
         for (k, line) in SAID.wrap(words, 300.0).iter().enumerate() {
             middle(d, &SAID, 66.0 + k as f32 * 13.0, line, faded(INK, left * 2.0));
