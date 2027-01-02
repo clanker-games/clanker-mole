@@ -45,6 +45,18 @@ pub fn crates() -> Vec<Thing> {
     ]
 }
 
+/// What stands about in the coal cellar. The first has the lantern on it.
+pub fn in_cellar() -> Vec<Thing> {
+    let on = crate::house::ground::CELLAR;
+    let thing = |x: f32, north: f32, wide: f32, deep: f32, high: f32, turn: f32, round: bool| Thing { at: vec2(x, -north), on, half: vec2(wide, deep) * 0.5, high, turn, round, broken: false };
+    vec![
+        thing(-10.0, -7.75, 0.7, 0.7, 0.66, 0.12, false),
+        thing(-9.55, -11.75, 0.66, 0.66, 0.92, 0.0, true),
+        thing(-15.6, -11.85, 0.85, 0.8, 0.8, -0.1, false),
+        thing(-6.85, -9.55, 0.66, 0.66, 0.92, 0.0, true),
+    ]
+}
+
 /// A pipe or a baton on its way to the ground, or lying there.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Weapon {

@@ -27,7 +27,7 @@ FLOORS=[('hall',X0+m3,S+m3,HX-m3,A,G,G,0),('hall',X1+m3,A,HX-m3,HN-m3,G,G,0),('d
  ('top',X0+m3,S+m3,X1-m3,A-m3,UP,UP,0),('top',E0+m3,A-m3,X1-m3,A,UP,UP,0),('edda',X1-m3,E0D+.28,R0+m3,E1D-.28,UP,UP,0),('edda',R0+m3,S+m3,HX-m3,RN-m3,UP,UP,0),
  ('down',E0+m3,A,X1-m3,B,G,DM,RISERS),('down',X0+m3,B,X1-m3,N-m3,DM,DM,0),('down',X0+m3,A,W1-m3,B,CE,DM,RISERS),
  ('cellar',X0+m3,A-m3,W1-m3,A,CE,CE,0),('cellar',X0+m3,CS+m3,CX-m3,A-m3,CE,CE,0),
- ('hole',TX-.85,A-m3,TX+.85,A,CE,CE,0),('hole',TX-.85,A,TX+.85,DN,CE,DE,0),('hole',TX-.85,DN,TX+.85,DN+.56,DE,DE,0)]
+ ('hole',TX-.55,A-m3,TX+.55,A,CE,CE,0),('hole',TX-.55,A,TX+.55,DN,CE,DE,0),('hole',TX-.55,DN,TX+.55,DN+.56,DE,DE,0)]
 # Where there is nothing but air, for the eye and for one who is thrown: from (x0, y0, z0) to (x1, y1, z1).
 AIRS=[(X0,S,G,X1,N,6.25),(X0,A,CE,X1,N,G),(X1,S,G,HX,HN,3.3),(HX,D0,G,-6.1,D1,2.5),(X1,E0D,UP,R0,E1D,5.85),(R0,S,UP,HX,RN,6.25),
  (X0,CS,CE,CX,A,CT),(X0,A-.4,CE,W1,A+.1,CT)]
@@ -118,7 +118,7 @@ def bulb(s,x,y,z,drop,reach,k,c=(236,172,96),cone=None):
 # ---- the hall and the stairs, from the cellar's floor to Edda's landing
 def hall():
     s=Scene();p=paints(s);q=random.Random(9);pl,gr,tl,wood,dark,iron=p['plaster'],p['green'],p['tiles'],p['wood'],p['dark'],p['iron'];T=3.3
-    worn=M(70,38,32);rail_m=M(46,34,26)
+    worn=M(70,38,32);damp=M(44,43,34);rail_m=M(46,34,26)
     # floors: tiles in the hall, boards on the landings
     level(s,X1,S,HX,HN,G,tl);level(s,X0,S,X1,A,G,tl);level(s,X0,S,X1,A,UP,p['boards']);s.box(X0,B,UM-.25,X1,N,UM,p['boards'],ink=False);s.box(HX,D0,G-.1,-6.3,D1,G+.005,M(62,62,56),ink=False)
     for lo,hi in ((UP-.3,UP),): level(s,X0,S,X1,A,lo,p['ceil']);s.quad((X0,A,lo),(X1,A,lo),(X1,A,hi),(X0,A,hi),dark)
@@ -150,11 +150,11 @@ def hall():
     s.quad((X0-.02,-3.45,UM+1.15),(X0-.02,-2.55,UM+1.15),(X0-.02,-2.55,UM+2.35),(X0-.02,-3.45,UM+2.35),M(74,104,112,1));[s.box(X0-.02,a,UM+1.15,X0+.04,a+.05,UM+2.35,wood,ink=False) for a in (-3.47,-3.02,-2.58)];[s.box(X0-.02,-3.5,z,X0+(.05 if z<3.5 else .12),-2.5,z+.05,wood,ink=False) for z in (UM+1.12,UM+1.75,UM+2.33)]
     s.lamp((X0+.5,-3.0,UM+1.9),3.6,(104,150,168),2.0)
     # dirt
-    for x,z,w,h in ((-15.9,6.2,1.4,1.7),(-13.9,5.6,.9,1.1),(-11.8,3.2,1.2,1.3),(-9.0,3.2,1.5,.8)): run(s,'x',S+.008,x,w,z,h,p['mould'],q)
-    for x,z,w,h in ((-11.5,3.2,1.6,1.2),(-8.6,3.2,1.1,1.5)): run(s,'x',HN-.008,x,w,z,h,p['mould'],q)
+    for x,z,w,h in ((-15.9,6.2,1.4,1.7),(-13.9,5.6,.9,1.1),(-11.8,3.2,1.2,1.3),(-9.0,3.2,1.5,.8)): run(s,'x',S+.008,x,w,z,h,damp,q)
+    for x,z,w,h in ((-11.5,3.2,1.6,1.2),(-8.6,3.2,1.1,1.5)): run(s,'x',HN-.008,x,w,z,h,damp,q)
     for x,z,r,d in ((-10.2,2.2,.4,3),(-8.1,2.5,.32,5),(-15.3,4.9,.5,6)): patch(s,'x',S+.01,x,z,r,p['brick'].k(1.05),d)
     for y,z,r,d in ((-4.9,3.6,.45,8),(-6.2,5.2,.35,9),(-3.0,5.4,.5,12)): patch(s,'y',X1-.01,y,z,r,p['brick'].k(1.05),d)
-    patch(s,'x',HN-.01,-9.9,2.3,.45,p['brick'].k(1.05),11);run(s,'x',N-.008,X0+.3,3.0,2.0,2.2,p['mould'],q);run(s,'x',N-.009,-15.6,2.2,6.2,1.8,p['mould'],q)
+    patch(s,'x',HN-.01,-9.9,2.3,.45,p['brick'].k(1.05),11);run(s,'x',N-.008,X0+.3,3.0,2.0,2.2,damp,q);run(s,'x',N-.009,-15.6,2.2,6.2,1.8,damp,q)
     for i in range(16): blob(s,q.uniform(-12.2,-7.3),q.uniform(-8.2,-5.8),q.uniform(.12,.4),M(36,33,28).k(q.uniform(.8,1.2)),G+.006+.0004*i,300+i,ry=q.uniform(.1,.3))
     blob(s,-7.6,-7.0,.75,M(34,37,36),G+.012,330,ry=.5)
     for i in range(9):
@@ -172,11 +172,11 @@ def hall():
         for k in range(3-i): s.box(x-.16,y-.13,G+.16*k,x+.16,y+.13,G+.16*k+.15,M(58,46,34).k(.8+.12*k))
     block(-12.3,-8.55,-11.55,-8.15,G,G+.5)
     # lights: one bulb in the hall, one over the top landing, and a weak one on the way down
-    bulb(s,-9.6,-7.0,T,.55,4.6,2.9);bulb(s,-14.4,-7.8,6.25,.9,5.4,2.6);bulb(s,-13.3,-2.75,UM-.25,.5,3.6,2.2,(226,160,84))
+    bulb(s,-9.6,-7.0,T,.55,4.6,2.9);bulb(s,-14.4,-7.8,6.25,.3,5.4,2.6);bulb(s,-13.3,-2.75,UM-.25,.5,4.8,2.9,(226,160,84))
     return s
 # ---- Edda's room: poor, warm, and the only tidy place in the street
 def room():
-    s=Scene();p=paints(s);q=random.Random(19);Z=UP;T=6.25;wood,dark,iron,brass=p['wood'],p['dark'],p['iron'],p['brass'];wp=p['paper'];warm=M(84,62,42);cloth=M(96,90,74);rug=M(84,40,34)
+    s=Scene();p=paints(s);q=random.Random(19);Z=UP;T=6.25;wood,dark,iron,brass=p['wood'],p['dark'],p['iron'],p['brass'];wp=p['paper'];warm=M(84,62,42);cloth=M(96,90,74);rug=M(68,37,33)
     wins=[-16+(i+.5)*19.2/11 for i in range(4,8)];ww=.37;z0,z1=4.349,5.704
     level(s,R0,S,HX,RN,Z,p['boards']);level(s,R0,S,HX,RN,T,p['ceil'])
     flat(s,'x',S,R0,HX,Z,T,wp);flat(s,'x',RN,R0,HX,Z,T,wp);flat(s,'y',R0,S,RN,Z,T,wp,[(E0D,E1D,Z,Z+2.25)]);flat(s,'y',HX,S,RN,Z,T,wp,[(w-ww,w+ww,z0,z1) for w in wins])
@@ -336,7 +336,7 @@ def cellar():
         for i in range(6): s.tube((-.6+.24*i,-.1,.25),(-.6+.24*i,-.04,1.1),.014,iron.k(1.2),n=4)
         for z in (.25,1.1): s.tube((-.6,-.12+.07*z,z),(.6,-.12+.07*z,z),.024,iron.k(1.2))
     block(-12.0,-7.35,-10.6,A,Z,Z+1.2)
-    bulb(s,-14.9,-8.0,T,.45,3.4,2.0,(226,160,84))
+    bulb(s,-14.9,-8.0,T,.45,5.0,2.8,(226,160,84))
     return s
 # ---- from the cellar down to the den
 def hole():

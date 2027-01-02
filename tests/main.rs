@@ -5,11 +5,13 @@
 mod dependencies;
 mod fight;
 mod fighter;
+mod house;
 mod menu;
 mod places;
 mod player;
 mod plays;
 mod rules;
 mod teach;
+mod walker;
 mod walks;
 mod world;

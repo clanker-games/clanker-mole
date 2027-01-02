@@ -70,7 +70,7 @@ pub fn draw(d: &mut DrawList, fight: &Fight) {
 const WINDS: f32 = 0.85;
 
 /// One of them, with what he holds.
-fn one(d: &mut DrawList, fight: &Fight, k: usize, foe: &Foe, anger: f32) {
+pub(crate) fn one(d: &mut DrawList, fight: &Fight, k: usize, foe: &Foe, anger: f32) {
     let who = if foe.who == Who::Thug { folk::Who::Thug } else { folk::Who::Guard };
     let build = foe.body().build;
     let joints = foe.person.joints(&build);
@@ -135,7 +135,7 @@ pub fn burst(time: f32) -> f32 {
 }
 
 /// The street heaves over him as he goes along under it.
-fn heap(d: &mut DrawList, fight: &Fight) {
+pub(crate) fn heap(d: &mut DrawList, fight: &Fight) {
     let at = fight.him.man.at;
     let floor = fight.site.floor(at, fight.him.on);
     for n in 0..16u32 {

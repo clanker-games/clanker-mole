@@ -209,6 +209,39 @@ layer = [
   { kind = "noise", at = 0.112, filter = "low", hz = [420, 300], sweep = 0.05, attack = 0.014, decay = 0.028, level = 0.42 },
 ]
 
+# The boards and the wooden stairs of Number 9: duller than stone and hollow under it.
+[board_left]
+energy = -36.5
+vary = 1.0
+layer = [
+  { kind = "noise", filter = "low", hz = 480, q = 1.0, decay = 0.012 },
+  { kind = "modes", hz = 152, modes = [[1.0, 0.7, 0.034], [1.62, 0.6, 0.026], [2.41, 0.4, 0.018], [3.6, 0.2, 0.010]], level = 0.26 },
+  { kind = "thump", hz = [122, 88], decay = 0.026, level = 0.08 },
+  { kind = "noise", at = 0.088, filter = "low", hz = [520, 360], sweep = 0.04, q = 0.9, attack = 0.005, decay = 0.016, level = 0.34 },
+  { kind = "modes", at = 0.09, hz = 171, modes = [[1.0, 0.6, 0.026], [1.7, 0.4, 0.018]], level = 0.1 },
+]
+
+[board_right]
+energy = -36
+vary = 1.0
+seed = 1
+layer = [
+  { kind = "noise", filter = "low", hz = 440, q = 1.0, decay = 0.013 },
+  { kind = "modes", hz = 139, modes = [[1.0, 0.7, 0.036], [1.55, 0.6, 0.028], [2.52, 0.4, 0.018], [3.4, 0.2, 0.011]], level = 0.26 },
+  { kind = "thump", hz = [116, 84], decay = 0.027, level = 0.08 },
+  { kind = "noise", at = 0.102, filter = "low", hz = [480, 340], sweep = 0.04, q = 0.9, attack = 0.005, decay = 0.018, level = 0.34 },
+  { kind = "modes", at = 0.104, hz = 158, modes = [[1.0, 0.6, 0.028], [1.66, 0.4, 0.019]], level = 0.1 },
+]
+
+# A foot on a rung of his ladder.
+[ladder]
+energy = -41
+vary = 1.0
+layer = [
+  { kind = "noise", filter = "low", hz = 700, q = 1.0, decay = 0.007 },
+  { kind = "modes", hz = 318, modes = [[1.0, 0.7, 0.022], [1.72, 0.5, 0.016], [2.6, 0.3, 0.010]], level = 0.24 },
+]
+
 # A foot that is set a little to a side, as he stands up to somebody.
 [scuff]
 energy = -46

@@ -1,0 +1,28 @@
+# The numbers of Number 9, `cargo house`. It reads this file again as it is saved. Times are in
+# seconds, lengths in meters. How he fights and how hard they hit is in fight.toml, and only what
+# a small room needs of that is at the end here.
+
+rain = 0.4
+music = 0.4
+# From how far off the man in the cellar sees who comes. From behind his back it is half of that.
+wakes = 6.0
+# How bright the lamps of the house are, and how much light there is without them: 1 is as drawn.
+lamps = 1.0
+dim = 1.0
+
+# The eye behind him: how far back, how far to his right, how high over his feet, and how wide it
+# sees, in radians. It comes nearer by itself where a wall is in the way.
+[eye]
+# How much of the slope of the stairs it looks along: 0 is none of it.
+tips = 0.75
+room = { back = 2.5, aside = 0.5, high = 1.68, angle = 1.06 }
+stairs = { back = 2.1, aside = 0.34, high = 1.72, angle = 1.1 }
+cellar = { back = 2.7, aside = 0.55, high = 1.68, angle = 1.04 }
+fight = { back = 3.1, aside = 0.78, high = 1.82, angle = 1.06 }
+hole = { back = 2.2, aside = 0.3, high = 1.38, angle = 1.08 }
+street = { back = 3.3, aside = 0.66, high = 1.85, angle = 0.95 }
+
+[fight]
+# How far off he keeps while he waits for his turn: nearer than in the street, or his back is
+# at a wall all the time.
+ring = 2.5

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::man::{Man, toward, wrapped};
 use crate::moves::fight::Kind;
+use crate::house::ground;
 use crate::place::{M, Place};
 use crate::steps::{self, Tread};
 use crate::{CANVAS_SIZE, World};
@@ -139,8 +140,9 @@ impl PuffKind {
 /// The whole state of the test.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fight {
-    /// Where it is: the street of the test, unless the house has it.
+    /// Where it is: the street of the test, unless the house has it, and what the house asks.
     pub site: Site,
+    pub inside: Inside,
     pub rng: Rng,
     pub tuning: Tuning,
     pub tick: u32,
@@ -174,6 +176,30 @@ pub struct Fight {
     pub tells: Option<(String, f32)>,
 }
 
+/// What the house asks of the fight. The street asks nothing of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Inside {
+    /// Where he begins, and the way he looks.
+    pub him: Vec3,
+    pub faces: f32,
+    /// Where the one in the cellar stands, and the way he looks, until he wakes: from how far off
+    /// he sees who comes.
+    pub foe: Vec3,
+    pub foe_faces: f32,
+    pub wakes: f32,
+    pub calm: bool,
+    /// The eye, which the house moves itself.
+    pub eye: Option<Seen>,
+}
+
+/// Where the eye is and what it looks at, in meters, and how wide it sees.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Seen {
+    pub from: Vec3,
+    pub at: Vec3,
+    pub angle: f32,
+}
+
 /// Where he and they stand at first.
 const HIM_AT: Vec2 = vec2(-0.3, -3.6);
 const NORTH: f32 = -std::f32::consts::FRAC_PI_2;
@@ -183,12 +209,16 @@ impl Fight {
     /// A try from the start, with the arm and the bars that are set.
     pub fn again(&mut self) {
         let t = &self.tuning;
-        self.him = Him::new(&self.set, t, HIM_AT, NORTH);
-        self.foes = match self.set.who {
-            Who::Both => vec![Foe::new(Who::Thug, THEY_AT[0], t), Foe::new(Who::Guard, THEY_AT[1], t)],
-            one => vec![Foe::new(one, vec2(0.0, -10.0), t)],
-        };
-        self.things = things::crates();
+        if self.site == Site::House {
+            let inside = &mut self.inside;
+            inside.calm = true;
+            self.him = Him::placed(&self.set, t, inside.him, inside.faces);
+            let who = if self.set.who == Who::Both { Who::Thug } else { self.set.who };
+            self.foes = vec![Foe::placed(who, inside.foe, inside.foe_faces, t)];
+            self.things = things::in_cellar();
+        } else {
+            self.in_street();
+        }
         self.weapons.clear();
         self.puffs.clear();
         (self.phase, self.stop, self.shakes, self.looked, self.drift) = (Phase::Fights, 0, 0.0, 9.0, 0.0);
@@ -198,9 +228,41 @@ impl Fight {
         self.tries += 1;
     }
 
+    fn in_street(&mut self) {
+        let t = &self.tuning;
+        self.him = Him::new(&self.set, t, HIM_AT, NORTH);
+        self.foes = match self.set.who {
+            Who::Both => vec![Foe::new(Who::Thug, THEY_AT[0], t), Foe::new(Who::Guard, THEY_AT[1], t)],
+            one => vec![Foe::new(one, vec2(0.0, -10.0), t)],
+        };
+        self.things = things::crates();
+    }
+
+    /// Whether one of them is on his floor, and no stairs over or under him.
+    pub fn level(&self, k: usize) -> bool {
+        (self.foes[k].on - self.him.on).abs() < 1.2
+    }
+
     /// Whether a man can stand there.
     pub fn open(&self, at: Vec2, near: f32) -> bool {
-        self.site.open(at, near) && !self.things.iter().any(|thing| (thing.on - near).abs() < 1.0 && thing.holds(at, 0.3))
+        self.site.open(at, near) && !self.held(at, near)
+    }
+
+    fn held(&self, at: Vec2, near: f32) -> bool {
+        self.things.iter().any(|thing| (thing.on - near).abs() < 1.0 && thing.holds(at, 0.3))
+    }
+
+    /// Whether one can walk straight from one place to another.
+    pub fn straight(&self, at: Vec2, near: f32, to: Vec2, to_near: f32) -> bool {
+        self.site == Site::Street || ground::straight(at, near, to, to_near, |at, near| self.held(at, near))
+    }
+
+    /// Where to go next, straight, to get there on foot, round corners and over the stairs.
+    pub fn leads(&self, at: Vec2, near: f32, to: Vec2, to_near: f32) -> Vec2 {
+        if self.site == Site::Street {
+            return to;
+        }
+        ground::leads(at, near, to, to_near, |at, near| self.held(at, near)).unwrap_or(to)
     }
 
     /// Where one comes to who goes `by` from `at`: along what is in the way.
@@ -259,9 +321,9 @@ impl Fight {
         let him = &self.him.man;
         // By itself it turns to them, gently, and only when they near the edge of the picture.
         let mut helps = 0.0;
-        if self.looked > t.eye.lets && self.phase == Phase::Fights {
+        if self.looked > t.eye.lets && self.phase == Phase::Fights && !self.inside.calm {
             let off = |foe: &Foe| wrapped((foe.at - him.at).angle() - him.yaw);
-            let busy = self.foes.iter().filter(|foe| foe.lives()).filter(|foe| foe.at.distance(him.at) < 9.0);
+            let busy = self.foes.iter().filter(|foe| foe.lives()).filter(|foe| foe.at.distance(him.at) < 9.0 && (foe.on - self.him.on).abs() < 1.2);
             let (mut low, mut high, mut any) = (0.0_f32, 0.0_f32, false);
             for foe in busy {
                 // One who draws back is looked at before the other.
@@ -301,6 +363,9 @@ impl Fight {
         }
         man.yaw = wrapped(man.yaw + by.x + self.drift * DT);
         man.pitch = (man.pitch + by.y).clamp(-0.35, 0.75);
+        if self.site == Site::House {
+            return;
+        }
         // Nearer at once when a wall is behind him, and back again slowly.
         let (from, way) = eye_line(man, t.eye.aside);
         let room = Place::Street.sees(from, way, back, 0.0).max(0.5);
@@ -309,6 +374,12 @@ impl Fight {
     }
 
     pub fn camera(&self) -> Camera3 {
+        let shake = |every: f32| trig::sin((self.tick % 3600) as f32 * every) * self.shakes * self.shakes * 0.05;
+        let jolt = vec3(shake(1.7), shake(2.3), shake(2.9));
+        if let Some(eye) = self.inside.eye {
+            // Less of it, or a small room's wall would be before the eye.
+            return Camera3::look((eye.from + jolt * 0.5) * M, (eye.at + jolt * 1.5) * M).angle(eye.angle).near(0.05 * M);
+        }
         let man = &self.him.man;
         let t = &self.tuning;
         let (shoulder, back) = eye_line(man, t.eye.aside);
@@ -321,8 +392,6 @@ impl Fight {
         let from = vec3(from.x, from.y, from.z.clamp(0.3, 4.6));
         let ahead = back * -cos;
         let at = near + vec3(ahead.x, ahead.y, -sin - over * 0.2) * 6.0;
-        let shake = |every: f32| trig::sin((self.tick % 3600) as f32 * every) * self.shakes * self.shakes * 0.05;
-        let jolt = vec3(shake(1.7), shake(2.3), shake(2.9));
         Camera3::look((from + jolt) * M, (at + jolt * 2.0) * M).angle(t.view_angle).near(0.05 * M)
     }
 
@@ -382,6 +451,7 @@ impl Game for Fight {
         let him = Him::new(&set, &tuning, HIM_AT, NORTH);
         let mut fight = Fight {
             site: Site::Street,
+            inside: Inside::default(),
             rng: Rng::new(seed),
             tick: 0,
             prev: Input::NONE,
@@ -420,7 +490,7 @@ impl Game for Fight {
         }
         let over = match self.phase {
             Phase::Lost { since } => since > 0.7,
-            Phase::Won { since } => since > 1.2,
+            Phase::Won { since } => since > 1.2 && self.site == Site::Street,
             Phase::Fights => false,
         };
         if pressed.held(BENCH) {
@@ -593,7 +663,7 @@ impl Fight {
                 continue;
             }
             let held = self.foes[k].does == foe::Does::Held;
-            if solid && !held {
+            if solid && !held && self.level(k) {
                 let off = self.foes[k].at - me;
                 let least = 0.72;
                 if off.length() < least {

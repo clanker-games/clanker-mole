@@ -2132,8 +2132,8 @@ pub const DEN_OPEN_LAMPS: &[Bulb] = &[
 pub const HALL_LAMPS: &[Bulb] = &[
     Bulb { at: [-508.8, 96.0, 120.8], reach: 115.2, color: [104, 150, 168], strength: 2.00, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
     Bulb { at: [-307.2, 224.0, 77.8], reach: 147.2, color: [236, 172, 96], strength: 2.90, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
-    Bulb { at: [-460.8, 249.6, 161.0], reach: 172.8, color: [236, 172, 96], strength: 2.60, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
-    Bulb { at: [-425.6, 88.0, 25.8], reach: 115.2, color: [226, 160, 84], strength: 2.20, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
+    Bulb { at: [-460.8, 249.6, 180.2], reach: 172.8, color: [236, 172, 96], strength: 2.60, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
+    Bulb { at: [-425.6, 88.0, 25.8], reach: 153.6, color: [226, 160, 84], strength: 2.90, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
 ];
 
 pub const ROOM_LAMPS: &[Bulb] = &[
@@ -2145,7 +2145,7 @@ pub const CELLAR_LAMPS: &[Bulb] = &[
     Bulb { at: [-209.6, 406.4, -27.2], reach: 166.4, color: [128, 176, 190], strength: 3.00, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
     Bulb { at: [-246.4, 384.0, -28.8], reach: 140.8, color: [118, 164, 180], strength: 1.90, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
     Bulb { at: [-443.2, 432.0, -89.6], reach: 124.8, color: [244, 112, 46], strength: 2.40, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
-    Bulb { at: [-476.8, 256.0, -35.8], reach: 108.8, color: [226, 160, 84], strength: 2.00, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
+    Bulb { at: [-476.8, 256.0, -35.8], reach: 160.0, color: [226, 160, 84], strength: 2.80, way: [0.000, -0.000, 0.000], inner: 0.00, outer: 0.00 },
 ];
 
 pub const HOLE_LAMPS: &[Bulb] = &[

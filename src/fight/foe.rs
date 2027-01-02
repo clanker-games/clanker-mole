@@ -336,7 +336,35 @@ impl Fight {
 
     // ---- what they do
 
+    /// The one in the cellar stands at his post until somebody comes that he can see, or comes
+    /// running. Behind his back one has to be near.
+    fn wakes(&mut self) {
+        let (me, on) = (self.him.man.at, self.him.on);
+        let hurt = |k: usize| self.foes[k].health < self.kind(k).health || self.foes[k].does != Does::Waits;
+        let sees = |foe: &Foe| {
+            let far = foe.at.distance(me);
+            let off = wrapped((me - foe.at).angle() - foe.faces).abs();
+            (foe.on - on).abs() < 1.2 && far < if off < 1.4 || self.him.man.vel.length() > 3.0 { self.inside.wakes } else { self.inside.wakes * 0.45 } && self.site.sees(foe.at, foe.on, me, on)
+        };
+        if (0..self.foes.len()).any(|k| hurt(k) || sees(&self.foes[k])) {
+            self.inside.calm = false;
+            self.gap = self.tuning.turns.first;
+            self.tells_once("wakes", "Yellow can be blocked. Red has to be dodged.");
+        }
+    }
+
+    /// The next place on his way to him, when he can't go there straight.
+    fn way_round(&self, k: usize) -> Option<Vec2> {
+        let foe = &self.foes[k];
+        let (me, on) = (self.him.man.at, self.him.on);
+        let near = self.site == Site::Street || self.level(k) && self.straight(foe.at, foe.on, me, on);
+        (!near).then(|| self.leads(foe.at, foe.on, me, on))
+    }
+
     pub fn foes_step(&mut self, events: &mut Vec<Event>) {
+        if self.inside.calm {
+            self.wakes();
+        }
         for k in 0..self.foes.len() {
             let foe = &mut self.foes[k];
             foe.time += DT;
@@ -357,7 +385,7 @@ impl Fight {
     /// One strikes at a time, and not at once after the other.
     fn whose_turn(&mut self, _events: &mut [Event]) {
         let busy = self.foes.iter().any(|foe| matches!(foe.does, Does::Comes { .. } | Does::Winds { .. } | Does::Swings { .. }));
-        if busy || self.phase != Phase::Fights {
+        if busy || self.phase != Phase::Fights || self.inside.calm {
             return;
         }
         let deep = matches!(self.him.act, Act::Sinks | Act::Under);
@@ -367,7 +395,7 @@ impl Fight {
         }
         let waits = self.tuning.turns.unseen;
         let can = |foe: &Foe| foe.does == Does::Waits && foe.waited > 0.15 && (foe.unseen <= 0.0 || foe.unseen > waits);
-        let all: Vec<usize> = (0..self.foes.len()).filter(|&k| can(&self.foes[k])).collect();
+        let all: Vec<usize> = (0..self.foes.len()).filter(|&k| can(&self.foes[k]) && self.way_round(k).is_none()).collect();
         let Some(&k) = all.iter().find(|&&k| k != self.last).or(all.first()) else { return };
         // The same one again only while the other can't.
         self.last = k;
@@ -433,6 +461,8 @@ impl Fight {
                 if matches!(self.him.act, Act::Sinks | Act::Under) || !fights || time > ends {
                     self.foes[k].begins(Does::Waits, 0.0);
                     self.gap = self.gap.max(0.3);
+                } else if let Some(next) = self.way_round(k) {
+                    self.goes_by_way(k, next);
                 } else if to.length() < near {
                     self.winds(k, blow, 1.0, events);
                 } else {
@@ -541,8 +571,26 @@ impl Fight {
         }
     }
 
+    /// Along the stairs and through the doors after him.
+    fn goes_by_way(&mut self, k: usize, next: Vec2) {
+        let (to, chase) = (next - self.foes[k].at, self.kind(k).chase);
+        self.foe_heads(k, to.normalized() * chase, 0.12);
+        if to.length() > 0.1 {
+            self.foe_faces(k, to.angle(), 0.16);
+        }
+    }
+
     /// Before him, to his own side of the picture, and a little further off than he can reach.
     fn goes_round(&mut self, k: usize) {
+        if self.inside.calm {
+            return self.foe_heads(k, Vec2::ZERO, 0.1);
+        }
+        if self.phase == Phase::Fights
+            && !matches!(self.him.act, Act::Sinks | Act::Under)
+            && let Some(next) = self.way_round(k)
+        {
+            return self.goes_by_way(k, next);
+        }
         let man = &self.him.man;
         let me = man.at;
         let kind = self.kind(k);
@@ -612,7 +660,7 @@ impl Fight {
                 let fast = own.far / own.lands;
                 self.foe_slides(k, ahead * fast);
                 let gone = self.foes[k].at.distance(was);
-                let near = self.foes[k].at.distance(me) < own.reach;
+                let near = self.foes[k].at.distance(me) < own.reach && self.level(k);
                 if near && !landed {
                     self.foes[k].does = Does::Swings { blow, landed: true };
                     self.is_struck(k, harm, own.red, events);
@@ -648,7 +696,7 @@ impl Fight {
                 // One who has just sprung out of the way of it has slipped it.
                 let slips = matches!(self.him.act, Act::Springs { .. }) && self.him.safe(&self.tuning) && to.length() < reach + 1.1;
                 let wide = if matches!(own.kind, Kind::Swing | Kind::Back) { 0.95 } else { 0.62 };
-                if slips || to.length() < reach && off < wide {
+                if self.level(k) && (slips || to.length() < reach && off < wide) {
                     self.is_struck(k, harm, own.red, events);
                 }
                 if own.kind == Kind::Overhead {
@@ -741,7 +789,7 @@ impl Fight {
             {
                 thing = Some(on);
                 let out = (a.ground() - b.ground()).normalized();
-                return Some((from.ground().at_height(to.z.max(thick)), out.at_height(0.0)));
+                return Some((from.ground().at_height(to.z.max(things[on].on * M + thick)), out.at_height(0.0)));
             }
             site.meets(from, to, thick)
         });
@@ -825,6 +873,7 @@ impl Fight {
             let feet = (foe.at * M).at_height((site.floor(foe.at, foe.on) + foe.up) * M);
             person.goes(&build, &own.man.walk, feet, foe.faces);
             let hold = match foe.does {
+                Does::Waits if self.inside.calm => own.goes(&person, 0.0),
                 Does::Waits | Does::Comes { .. } | Does::Covers => own.threatens(&person, foe.armed, high, foe.guard, foe.struck),
                 Does::Winds { .. } => {
                     let blow = kind.expect("a blow is drawn back");

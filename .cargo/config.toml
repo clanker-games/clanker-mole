@@ -2,5 +2,6 @@
 sim = "run -q -p tools --bin sim --"
 play = "run -q -p tools --bin play --"
 fight = "run -q -p tools --bin fight --"
+house = "run -q -p tools --bin house --"
 ship = "run -q -p tools --bin ship --"
 lint = "clippy --workspace --all-targets -- -D warnings"

@@ -46,6 +46,8 @@ pub enum Act {
     Sinks,
     Under,
     Bursts { pulled: bool },
+    /// On the ladder of his den, on his way `down` or up.
+    Climbs { down: bool },
     Hurt { from: f32, ends: f32 },
     Broken,
     Down,
@@ -189,7 +191,7 @@ impl Him {
         match self.act {
             Act::Springs { .. } => (0.03..0.03 + t.him.dodge_safe).contains(&self.time),
             Act::Sinks => self.time > t.under.sinks * 0.7,
-            Act::Under | Act::Bursts { .. } | Act::Down => true,
+            Act::Under | Act::Bursts { .. } | Act::Down | Act::Climbs { .. } => true,
             _ => false,
         }
     }
@@ -245,7 +247,7 @@ impl Fight {
             let off = wrapped(to.angle() - way).abs();
             to.length() + off * 1.5 * sure
         };
-        let near = self.foes.iter().enumerate().filter(|(_, foe)| foe.stands() && foe.at.distance(me.at) < reach);
+        let near = self.foes.iter().enumerate().filter(|(k, foe)| foe.stands() && self.level(*k) && foe.at.distance(me.at) < reach);
         near.min_by(|(_, a), (_, b)| worth(a).total_cmp(&worth(b))).map(|(k, _)| k)
     }
 
@@ -495,6 +497,7 @@ impl Fight {
                     self.him.begins(Act::Free);
                 }
             }
+            Act::Climbs { down } => self.climbs(down),
             Act::Down => {}
         }
     }
@@ -527,7 +530,7 @@ impl Fight {
             Act::Bursts { .. } => time > 0.32,
             Act::Hurt { ends, .. } => want == Want::Dodge && time > ends * 0.62,
             Act::Rebounds => want == Want::Dodge && time > t.him.rebound * 0.7,
-            Act::Sinks | Act::Broken | Act::Down => false,
+            Act::Sinks | Act::Broken | Act::Down | Act::Climbs { .. } => false,
         };
         if !can || matches!(self.phase, Phase::Lost { .. }) {
             return;
@@ -571,6 +574,10 @@ impl Fight {
                 events.push(Event::Springs);
             }
             Want::Under => {
+                if !self.site.is_earth(self.him.man.at, self.him.on) {
+                    self.tells = Some(("You can't dig through boards and tiles.".into(), 2.0));
+                    return;
+                }
                 if self.him.bars[FATIGUE] >= t.under.tired {
                     self.tells = Some(("Too tired to dig.".into(), 2.5));
                     events.push(Event::Gasps);
@@ -617,7 +624,7 @@ impl Fight {
     fn before(&self, reach: f32, wide: f32) -> Vec<usize> {
         let man = &self.him.man;
         let off = |foe: &super::foe::Foe| wrapped((foe.at - man.at).angle() - man.faces).abs();
-        let mut all: Vec<usize> = (0..self.foes.len()).filter(|&k| self.foes[k].stands() && self.foes[k].at.distance(man.at) <= reach && (off(&self.foes[k]) < wide || self.foes[k].at.distance(man.at) < 0.5)).collect();
+        let mut all: Vec<usize> = (0..self.foes.len()).filter(|&k| self.foes[k].stands() && self.level(k) && self.foes[k].at.distance(man.at) <= reach && (off(&self.foes[k]) < wide || self.foes[k].at.distance(man.at) < 0.5)).collect();
         all.sort_by(|&a, &b| off(&self.foes[a]).total_cmp(&off(&self.foes[b])));
         all
     }
@@ -681,7 +688,7 @@ impl Fight {
     }
 
     fn walks(&mut self, input: &Input, t: &Tuning) {
-        let near = self.target(5.2);
+        let near = self.target(5.2).filter(|_| !self.inside.calm);
         let runs = input.held(HURRY) && !self.him.blocks && !self.him.winded;
         let him = &self.him;
         let pace = if him.blocks { t.him.blocking } else if runs { t.him.hurry } else { t.him.pace } * (1.0 - t.bars.wounds_slow * him.share(WOUNDS, t));
@@ -834,6 +841,52 @@ impl Fight {
         self.stumbles(k, vel, if points.is_some() { 0.62 } else { 0.3 }, points.is_none().then_some(t.hook.open * strong));
     }
 
+    // ---- the ladder of his den
+
+    /// Gets on it, if he is at nothing else.
+    pub fn climbs_on(&mut self, down: bool) -> bool {
+        if self.him.act != Act::Free || self.site != Site::House {
+            return false;
+        }
+        self.him.begins(Act::Climbs { down });
+        (self.him.wants, self.him.man.vel) = (None, Vec2::ZERO);
+        true
+    }
+
+    /// From the den's floor to the pavement or back: to the rungs, along them, and off them.
+    fn climbs(&mut self, down: bool) {
+        use crate::house::ladder::{BOTTOM, FOOT, HIGH, RUNGS, TOP};
+        const ON: f32 = 0.45;
+        const ALONG: f32 = 2.7;
+        let (time, man) = (self.him.time, &mut self.him.man);
+        let smooth = |x: f32| x * x * (3.0 - 2.0 * x);
+        let (from, to) = if down { (TOP, FOOT) } else { (FOOT, TOP) };
+        man.faces = turned(man.faces, BOTTOM.1, 0.2, 0.2);
+        man.yaw = wrapped(man.yaw + wrapped(BOTTOM.1 - man.yaw) * 0.04);
+        self.him.on = BOTTOM.0;
+        let (low, high) = (0.0, HIGH);
+        if time < ON {
+            let share = smooth(time / ON);
+            man.at = from + (RUNGS - from) * share;
+            man.up = if down { high - 0.3 * share } else { low };
+        } else if time < ON + ALONG {
+            let share = (time - ON) / ALONG;
+            man.at = RUNGS;
+            man.up = if down { (high - 0.3) * (1.0 - share) } else { (high - 0.1) * share };
+        } else if time < ON * 2.0 + ALONG {
+            let share = smooth((time - ON - ALONG) / ON);
+            man.at = RUNGS + (to - RUNGS) * share;
+            man.up = if down { low } else { high - 0.1 * (1.0 - share) };
+        } else {
+            (man.at, man.up) = (to, 0.0);
+            self.him.on = if down { BOTTOM.0 } else { BOTTOM.0 + HIGH };
+            self.him.man.on = Some(self.him.on);
+            let (feet, faces) = (self.him.man.feet(), self.him.man.faces);
+            self.him.man.person.put(feet, faces);
+            self.him.begins(Act::Free);
+        }
+    }
+
     // ---- under the street
 
     /// Earth comes up over him.
@@ -847,7 +900,11 @@ impl Fight {
     fn goes_under(&mut self, events: &mut Vec<Event>, t: &Tuning) {
         self.him.man.up = -2.1;
         let way = self.him.points.unwrap_or(Vec2::ZERO);
+        let was = self.him.man.at;
         self.heads(way * t.under.pace, 0.2);
+        if !self.site.is_earth(self.him.man.at, self.him.on) {
+            (self.him.man.at, self.him.man.vel) = (was, Vec2::ZERO);
+        }
         if way.length() > 0.1 {
             self.him.man.faces = turned(self.him.man.faces, way.angle(), 0.2, 0.3);
         }
@@ -863,7 +920,7 @@ impl Fight {
     fn comes_up(&mut self, events: &mut Vec<Event>, t: &Tuning) {
         self.tells = None;
         let me = self.him.man.at;
-        let near = (0..self.foes.len()).filter(|&k| self.foes[k].stands() && self.foes[k].at.distance(me) < t.under.reach);
+        let near = (0..self.foes.len()).filter(|&k| self.foes[k].stands() && self.level(k) && self.foes[k].at.distance(me) < t.under.reach);
         let who = near.min_by(|&a, &b| self.foes[a].at.distance(me).total_cmp(&self.foes[b].at.distance(me)));
         if let Some(k) = who {
             // His legs go out from under him, and the other comes up behind his back.
@@ -1016,7 +1073,8 @@ impl Fight {
     pub fn him_is_held(&mut self, events: &mut Vec<Event>) {
         let t = &self.tuning;
         let site = self.site;
-        if self.him.act != Act::Down {
+        let climbs = matches!(self.him.act, Act::Climbs { .. });
+        if self.him.act != Act::Down && !climbs {
             self.him.on = site.floor(self.him.man.at, self.him.on);
         }
         let on = self.him.on;
@@ -1031,7 +1089,7 @@ impl Fight {
             return;
         }
         let hurt = ((him.share(WOUNDS, t) - 0.45) * 1.3).clamp(0.0, 0.7);
-        let feet = (man.at * M).at_height((site.floor(man.at, him.on) + man.up) * M);
+        let feet = (man.at * M).at_height((if climbs { on } else { site.floor(man.at, on) } + man.up) * M);
         let mut person = man.person.clone();
         person.goes(&build, &own.walk(hurt), feet, man.faces);
         let blow = |lands: f32, ends: f32, far: f32| moves::Blow { lands, ends, far: far * 100.0 * cm };
@@ -1057,11 +1115,12 @@ impl Fight {
             Act::Sinks => own.sinks(time / t.under.sinks, time),
             Act::Under => own.sinks(1.0, time),
             Act::Bursts { .. } => own.bursts(time / 0.5),
+            Act::Climbs { down } => crate::man::climbs(&own, man.up, down),
             Act::Hurt { from, ends } => own.hurts(from, time * own.hurt().ends / ends.max(0.1)),
             Act::Broken => own.is_broken(time, t.him.broken),
             Act::Down => unreachable!("it is seen to above"),
         };
-        let deep = man.up < -0.02;
+        let deep = man.up < -0.02 || climbs;
         person.hold(&build, &hold, |at| if deep { None } else { site.tread(at.ground() * (1.0 / M), on).map(|z| z * M) });
         let lands = self.him.feet.land(&person, self.him.man.vel.length());
         for (side, tread) in (0..).zip(lands) {

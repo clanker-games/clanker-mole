@@ -19,9 +19,9 @@ pub const FLOORS: &[Floor] = &[
     Floor { room: Room::Down, west: -16.1, north: 3.8, east: -14.8, south: 7.0, at_south: -3.4, at_north: -1.625, stairs: 10 },
     Floor { room: Room::Cellar, west: -16.1, north: 7.0, east: -14.8, south: 7.3, at_south: -3.4, at_north: -3.4, stairs: 0 },
     Floor { room: Room::Cellar, west: -16.1, north: 7.3, east: -6.5, south: 14.3, at_south: -3.4, at_north: -3.4, stairs: 0 },
-    Floor { room: Room::Hole, west: -8.85, north: 7.0, east: -7.15, south: 7.3, at_south: -3.4, at_north: -3.4, stairs: 0 },
-    Floor { room: Room::Hole, west: -8.85, north: 4.0, east: -7.15, south: 7.0, at_south: -3.4, at_north: -4.2, stairs: 0 },
-    Floor { room: Room::Hole, west: -8.85, north: 3.44, east: -7.15, south: 4.0, at_south: -4.2, at_north: -4.2, stairs: 0 },
+    Floor { room: Room::Hole, west: -8.55, north: 7.0, east: -7.45, south: 7.3, at_south: -3.4, at_north: -3.4, stairs: 0 },
+    Floor { room: Room::Hole, west: -8.55, north: 4.0, east: -7.45, south: 7.0, at_south: -3.4, at_north: -4.2, stairs: 0 },
+    Floor { room: Room::Hole, west: -8.55, north: 3.44, east: -7.45, south: 4.0, at_south: -4.2, at_north: -4.2, stairs: 0 },
 ];
 
 pub const AIRS: &[Air] = &[

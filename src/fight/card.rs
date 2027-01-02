@@ -18,16 +18,16 @@ use crate::place::M;
 const W: f32 = CANVAS_SIZE.0 as f32;
 const H: f32 = CANVAS_SIZE.1 as f32;
 const DIM: Color = Color::hex(0x98_92_80);
-const AMBER: Color = Color::hex(0xe0_a8_54);
-const WORSE: Color = Color::hex(0xe0_7c_5c);
-const BACK: Color = Color::rgba(10, 12, 11, 190);
+pub(crate) const AMBER: Color = Color::hex(0xe0_a8_54);
+pub(crate) const WORSE: Color = Color::hex(0xe0_7c_5c);
+pub(crate) const BACK: Color = Color::rgba(10, 12, 11, 190);
 const EMPTY: Color = Color::rgb(34, 36, 33);
 
-fn middle(d: &mut DrawList, hand: &Hand, y: f32, text: &str, color: Color) {
+pub(crate) fn middle(d: &mut DrawList, hand: &Hand, y: f32, text: &str, color: Color) {
     hand.say(d, vec2((W - hand.wide(text)) / 2.0, y), text, color, "hud");
 }
 
-fn faded(color: Color, share: f32) -> Color {
+pub(crate) fn faded(color: Color, share: f32) -> Color {
     Color::rgba(color.r, color.g, color.b, (f32::from(color.a) * share.clamp(0.0, 1.0)) as u8)
 }
 
@@ -75,7 +75,7 @@ fn ends(d: &mut DrawList, fight: &Fight, head: &str, color: Color, since: f32) {
 }
 
 /// His four bars, as the gauge at home shows them.
-fn bars(d: &mut DrawList, fight: &Fight) {
+pub(crate) fn bars(d: &mut DrawList, fight: &Fight) {
     let t = &fight.tuning;
     let (x, y) = (12.0, 12.0);
     d.round_rect(Rect::new(x - 6.0, y - 6.0, 170.0, 56.0), 3.0, BACK);
@@ -96,7 +96,7 @@ fn bars(d: &mut DrawList, fight: &Fight) {
 }
 
 /// His breath, in the middle below him: as long as he can have, and dark where fatigue took it.
-fn breath(d: &mut DrawList, fight: &Fight) {
+pub(crate) fn breath(d: &mut DrawList, fight: &Fight) {
     let (him, t) = (&fight.him, &fight.tuning);
     let wide = 150.0;
     let (x, y) = ((W - wide) / 2.0, H - 34.0);
@@ -125,7 +125,7 @@ pub fn arm_does(arm: Arm) -> (&'static str, &'static str) {
     }
 }
 
-fn hints(d: &mut DrawList, fight: &Fight) {
+pub(crate) fn hints(d: &mut DrawList, fight: &Fight) {
     let (name, does) = arm_does(fight.him.arm);
     d.round_rect(Rect::new(W - 130.0, 6.0, 124.0, 31.0), 3.0, BACK);
     SAID.print(d, vec2(W - 124.0, 12.0), name, AMBER, "hud");
@@ -146,7 +146,7 @@ fn hints(d: &mut DrawList, fight: &Fight) {
 }
 
 /// How much each of them can still take, over his head, once he is hurt.
-fn health(d: &mut DrawList, fight: &Fight) {
+pub(crate) fn health(d: &mut DrawList, fight: &Fight) {
     if !fight.tuning.health {
         return;
     }
@@ -182,7 +182,7 @@ fn health(d: &mut DrawList, fight: &Fight) {
 
 /// The star on a blow that is coming. It is drawn over the picture, so that his own back never
 /// hides it. A red one has more points, for who can't tell the colors apart.
-fn stars(d: &mut DrawList, fight: &Fight) {
+pub(crate) fn stars(d: &mut DrawList, fight: &Fight) {
     let camera = fight.camera();
     for (k, foe) in fight.foes.iter().enumerate() {
         let Some((at, time, red)) = glint_at(fight, k, foe) else { continue };
@@ -203,7 +203,7 @@ fn stars(d: &mut DrawList, fight: &Fight) {
 }
 
 /// A wedge at the side of the picture where a blow comes from that he can't see.
-fn warnings(d: &mut DrawList, fight: &Fight) {
+pub(crate) fn warnings(d: &mut DrawList, fight: &Fight) {
     let man = &fight.him.man;
     for (k, foe) in fight.foes.iter().enumerate() {
         if !foe.strikes() || foe.unseen <= 0.0 {
@@ -219,7 +219,7 @@ fn warnings(d: &mut DrawList, fight: &Fight) {
 }
 
 /// The card that changes it all.
-fn card(d: &mut DrawList, fight: &Fight, row: usize) {
+pub(crate) fn card(d: &mut DrawList, fight: &Fight, row: usize) {
     d.rect(Rect::new(0.0, 0.0, W, H), Color::rgba(4, 6, 5, 130));
     let (x, y, wide) = (150.0, 58.0, 340.0);
     d.round_rect(Rect::new(x, y, wide, 248.0), 4.0, Color::rgba(14, 16, 14, 240));

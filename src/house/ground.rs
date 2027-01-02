@@ -6,6 +6,8 @@
 //! `plan.rs`, is written from the same numbers the house is drawn with. The street and the den
 //! keep the maps of cells they have in the game.
 
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::sync::OnceLock;
 
 use engine::prelude::*;
@@ -87,6 +89,8 @@ const THICK: f32 = 0.3;
 /// Half as wide as the hole in the pavement, and the height of the pavement round it.
 const HATCH_HALF: f32 = 0.62;
 pub const PAVED: f32 = 0.15;
+/// The height of the cellar's floor.
+pub const CELLAR: f32 = -3.4;
 
 fn holds(west: f32, north: f32, east: f32, south: f32, at: Vec2, more: f32) -> bool {
     at.x >= west - more && at.x <= east + more && at.y >= north - more && at.y <= south + more
@@ -151,7 +155,7 @@ pub fn floor(at: Vec2, near: f32) -> Option<(f32, Room)> {
         takes(Place::Street.floor(at), Room::Street);
     }
     let den = in_den(at);
-    if den.y < -0.4 && DEN_GROUND.walks(den) {
+    if den.y < -0.4 && (den.y < -0.8 || den.x.abs() < 0.56) && DEN_GROUND.walks(den) {
         takes(DEN_AT[2], Room::Den);
     }
     best
@@ -230,6 +234,11 @@ pub fn air(at: Vec3) -> bool {
     if at.z > DEN_AT[2] && at.z < DEN_AT[2] + vault(den.x) && den.y < -0.5 && DEN_GROUND.sees(den) {
         return true;
     }
+    // Before his ladder and over the pail, where the map has the man alone or nobody.
+    let by_ladder = (0.9..3.3).contains(&den.x) && (-5.5..-4.15).contains(&den.y) || (0.9..2.3).contains(&den.x) && (-4.2..-3.0).contains(&den.y);
+    if by_ladder && at.z > DEN_AT[2] + 0.5 && at.z < DEN_AT[2] + vault(den.x) - 0.15 {
+        return true;
+    }
     // The hole is an arch over a floor that goes down.
     let [south, north, wide_south, wide_north] = HOLE;
     if on.y <= south && on.y >= north && at.z < 0.0 {
@@ -267,6 +276,10 @@ pub fn meets(from: Vec3, to: Vec3, thick: f32) -> Option<(Vec3, Vec3)> {
     // A wall is asked for a hand over the floor, or a stair would be one.
     let free = |at: Vec2, z: f32| air(at.at_height(z.max(under(at.at_height(z)) + 0.12)));
     if !free(b.ground(), b.z) && free(a.ground(), a.z) {
+        if b.z > a.z && free(b.ground(), a.z) {
+            // The ceiling, or the underside of the stairs.
+            return Some((b.ground().at_height(a.z) * M, vec3(0.0, 0.0, -1.0)));
+        }
         let (along, across) = (free(vec2(b.x, a.y), b.z), free(vec2(a.x, b.y), b.z));
         let by = b.ground() - a.ground();
         let (at, out) = if along {
@@ -279,8 +292,23 @@ pub fn meets(from: Vec3, to: Vec3, thick: f32) -> Option<(Vec3, Vec3)> {
         let ground = under(at.at_height(a.z)) + thick / M;
         return Some((at.at_height(b.z.max(ground)) * M, out.at_height(0.0)));
     }
+    if !free(b.ground(), b.z) && !free(a.ground(), a.z) {
+        // It has got into something: out of it again by the shortest way.
+        let out = (1..6).flat_map(|far| (0..8).map(move |k| Vec2::from_angle(k as f32 * std::f32::consts::FRAC_PI_4) * (far as f32 * 0.1)));
+        if let Some(by) = out.into_iter().find(|by| free(b.ground() + *by, b.z)) {
+            let at = b.ground() + by;
+            let ground = under(at.at_height(b.z)) + thick / M;
+            return Some((at.at_height(b.z.max(ground)) * M, by.normalized().at_height(0.0)));
+        }
+    }
     let ground = under(b.ground().at_height(a.z.max(b.z))) + thick / M;
     (b.z < ground).then(|| (b.ground().at_height(ground) * M, vec3(0.0, 0.0, 1.0)))
+}
+
+/// Whether a wall is there from a hand over the floor to his chest, and not only a ceiling.
+pub fn is_wall(at: Vec3) -> bool {
+    let floor = under(at);
+    !air(at.ground().at_height(at.z.clamp(floor + 0.12, floor + 1.2)))
 }
 
 /// Where the earth is under the floor, so he can go down into it.
@@ -290,46 +318,13 @@ pub fn is_earth(at: Vec2, near: f32) -> bool {
 
 // ---- the way from one floor to another
 
-struct Ways {
-    /// The floors, then the street and the den, and of each the ones it meets and where.
-    next: Vec<Vec<(usize, (Vec2, f32))>>,
-}
-
 const STREET: usize = FLOORS.len();
 const DEN: usize = FLOORS.len() + 1;
 
-fn ways() -> &'static Ways {
-    static WAYS: OnceLock<Ways> = OnceLock::new();
-    WAYS.get_or_init(|| {
-        let mut next = vec![Vec::new(); FLOORS.len() + 2];
-        for (k, one) in FLOORS.iter().enumerate() {
-            for (j, other) in FLOORS.iter().enumerate() {
-                if k == j {
-                    continue;
-                }
-                let (west, east) = (one.west.max(other.west), one.east.min(other.east));
-                let (north, south) = (one.north.max(other.north), one.south.min(other.south));
-                let at = vec2((west + east) * 0.5, (north + south) * 0.5);
-                if west <= east && north <= south && (one.height(at) - other.height(at)).abs() < 0.2 {
-                    next[k].push((j, (at, one.height(at))));
-                }
-            }
-        }
-        let mut joins = |a: usize, b: usize, at: (Vec2, f32)| {
-            next[a].push((b, at));
-            next[b].push((a, at));
-        };
-        for (k, one) in FLOORS.iter().enumerate() {
-            let middle = vec2((one.west + one.east) * 0.5, (one.north + one.south) * 0.5);
-            if one.room == Room::Door {
-                joins(k, STREET, (vec2(one.east - 0.05, middle.y), one.at_north));
-            }
-            if one.room == Room::Hole && one.north < 3.9 {
-                joins(k, DEN, (vec2(middle.x, one.north + 0.02), one.at_north));
-            }
-        }
-        Ways { next }
-    })
+/// How steep the stairs are he goes along, `way` being where he looks: up is more than 0.
+pub fn slope_of_stairs(at: Vec2, near: f32, way: Vec2) -> f32 {
+    let on = FLOORS.iter().find(|one| one.stairs > 0 && one.has(at, 0.3) && (one.height(at) - near).abs() < STEP);
+    on.map_or(0.0, |one| (one.at_south - one.at_north) / (one.south - one.north) * way.y)
 }
 
 /// Which floor one is on.
@@ -342,50 +337,125 @@ fn part(at: Vec2, near: f32) -> Option<usize> {
     }
 }
 
-/// Whether one can go straight from `at` to `to`, and is then at the height `to_near`.
-pub fn straight(at: Vec2, near: f32, to: Vec2, to_near: f32) -> bool {
+/// Whether one can go straight from `at` to `to`, and is then at the height `to_near`. `holds` says
+/// what else is in the way at a place and a height: the crates.
+pub fn straight(at: Vec2, near: f32, to: Vec2, to_near: f32, holds: impl Fn(Vec2, f32) -> bool) -> bool {
     let (mut z, by) = (near, to - at);
     let steps = (by.length() / 0.15).ceil().max(1.0);
     for k in 1..=steps as u32 {
         let on = at + by * (k as f32 / steps);
         match floor(on, z) {
-            Some((next, _)) if !blocked(on, next, THICK) => z = next,
+            Some((next, _)) if !blocked(on, next, THICK) && !holds(on, next) => z = next,
             _ => return false,
         }
     }
     (z - to_near).abs() < 0.3
 }
 
+/// How far apart the places are that a way is looked for over, in meters.
+const CELL: f32 = 0.25;
+/// The eight ways from one to the next.
+const WAYS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+
+/// Every place one can walk to from the cellar without the ladder, and from each the next ones.
+struct Ways {
+    places: Vec<(Vec2, f32)>,
+    next: Vec<Vec<u32>>,
+    by_cell: BTreeMap<(i32, i32), Vec<u32>>,
+}
+
+fn cell(at: Vec2) -> (i32, i32) {
+    ((at.x / CELL).round() as i32, (at.y / CELL).round() as i32)
+}
+
+fn ways() -> &'static Ways {
+    static ALL: OnceLock<Ways> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut all = Ways { places: vec![(vec2(-12.0, 9.0), CELLAR)], next: vec![Vec::new()], by_cell: BTreeMap::new() };
+        all.by_cell.insert(cell(vec2(-12.0, 9.0)), vec![0]);
+        let mut seen: BTreeMap<(i32, i32, usize), u32> = BTreeMap::new();
+        let mut k = 0;
+        while k < all.places.len() {
+            let (at, z) = all.places[k];
+            for (x, y) in WAYS {
+                let to = at + vec2(x as f32, y as f32) * CELL;
+                // Both half and all of the way there, so nobody cuts a corner of a wall.
+                let Some(half) = Some(at + (to - at) * 0.5).filter(|&half| open(half, z)).and_then(|half| floor(half, z)) else { continue };
+                let Some((up, _)) = floor(to, half.0).filter(|_| open(to, half.0)) else { continue };
+                let Some(part) = part(to, up) else { continue };
+                let (i, j) = cell(to);
+                let id = *seen.entry((i, j, part)).or_insert_with(|| {
+                    all.places.push((to, up));
+                    all.next.push(Vec::new());
+                    let id = all.places.len() as u32 - 1;
+                    all.by_cell.entry((i, j)).or_default().push(id);
+                    id
+                });
+                all.next[k].push(id);
+            }
+            k += 1;
+        }
+        all
+    })
+}
+
+/// The place of the ways that is nearest to one, on the same floor.
+fn place(at: Vec2, near: f32) -> Option<u32> {
+    let all = ways();
+    let (i, j) = cell(at);
+    let round = (-2..=2).flat_map(|x| (-2..=2).map(move |y| (i + x, j + y)));
+    let ids = round.filter_map(|cell| all.by_cell.get(&cell)).flatten().copied();
+    let far = |id: u32| all.places[id as usize].0.distance(at) + (all.places[id as usize].1 - near).abs() * 2.0;
+    ids.filter(|&id| (all.places[id as usize].1 - near).abs() < 0.6).min_by(|&a, &b| far(a).total_cmp(&far(b)))
+}
+
 /// Where to go next, straight, for one who wants to get from `at` to `to` on foot. None when there
 /// is no way.
-pub fn leads(at: Vec2, near: f32, to: Vec2, to_near: f32) -> Option<Vec2> {
-    if straight(at, near, to, to_near) {
+pub fn leads(at: Vec2, near: f32, to: Vec2, to_near: f32, holds: impl Fn(Vec2, f32) -> bool) -> Option<Vec2> {
+    if straight(at, near, to, to_near, &holds) {
         return Some(to);
     }
-    let (from, goal) = (part(at, near)?, part(to, to_near)?);
-    let all = &ways().next;
-    let mut came: Vec<Option<(usize, (Vec2, f32))>> = vec![None; all.len()];
-    let mut todo = std::collections::VecDeque::from([from]);
-    while let Some(k) = todo.pop_front() {
-        if k == goal {
+    let all = ways();
+    let (from, goal) = (place(at, near)?, place(to, to_near)?);
+    // The shortest way, looked for from its end, so each place knows the next one on it. Hundredths
+    // of a meter, as whole numbers, so that it is the same way on every computer.
+    let left = |id: u32| {
+        let (on, z) = all.places[id as usize];
+        ((on.distance(at) + (z - near).abs() * 0.5) * 100.0) as u32
+    };
+    let mut best: BTreeMap<u32, (u32, u32)> = BTreeMap::from([(goal, (0, goal))]);
+    let mut todo = BinaryHeap::from([(Reverse(left(goal)), goal)]);
+    while let Some((_, id)) = todo.pop() {
+        if id == from {
             break;
         }
-        for &(j, on) in &all[k] {
-            if j != from && came[j].is_none() {
-                came[j] = Some((k, on));
-                todo.push_back(j);
+        let gone = best[&id].0;
+        for &next in &all.next[id as usize] {
+            let (on, z) = all.places[next as usize];
+            if next != from && holds(on, z) {
+                continue;
+            }
+            let by = (all.places[id as usize].0.distance(all.places[next as usize].0) * 100.0) as u32;
+            if best.get(&next).is_none_or(|(was, _)| gone + by < *was) {
+                best.insert(next, (gone + by, id));
+                todo.push((Reverse(gone + by + left(next)), next));
             }
         }
     }
-    let mut turns = vec![(to, to_near)];
-    let mut k = goal;
-    while k != from {
-        let (was, on) = came[k]?;
-        turns.push(on);
-        k = was;
+    best.get(&from)?;
+    // The furthest place on it he can go straight to.
+    let (mut id, mut next) = (from, None);
+    for _ in 0..24 {
+        let (on, z) = all.places[id as usize];
+        if on.distance(at) > 0.15 && straight(at, near, on, z, &holds) {
+            next = Some(on);
+        }
+        if id == goal {
+            break;
+        }
+        id = best[&id].1;
     }
-    // The furthest of them he can go straight to, and else the first.
-    let far = |on: &&(Vec2, f32)| on.0.distance(at) > 0.2;
-    let next = turns.iter().filter(far).find(|(on, z)| straight(at, near, *on, *z));
-    Some(next.or(turns.iter().rev().find(far)).map_or(to, |(on, _)| *on))
+    // At a corner that is in the way of all of it: to the middle of the place he is at, and on.
+    let (here, after) = (all.places[from as usize].0, all.places[best[&from].1 as usize].0);
+    Some(next.unwrap_or(if here.distance(at) > 0.1 { here } else { after }))
 }

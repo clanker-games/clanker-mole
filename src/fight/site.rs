@@ -68,7 +68,7 @@ impl Site {
     pub fn is_wall(self, at: Vec3) -> bool {
         match self {
             Site::Street => Place::Street.ground().built(at.ground()),
-            Site::House => !ground::air(at.ground().at_height(at.z.max(ground::under(at) + 0.12))),
+            Site::House => ground::is_wall(at),
         }
     }
 
@@ -77,12 +77,10 @@ impl Site {
         self == Site::Street || ground::is_earth(at, near)
     }
 
-    /// Where to go next to get to one on another floor or round a corner.
-    pub fn leads(self, at: Vec2, near: f32, to: Vec2, to_near: f32) -> Vec2 {
-        match self {
-            Site::Street => to,
-            Site::House => ground::leads(at, near, to, to_near).unwrap_or(to),
-        }
+    /// Whether one sees the other: nothing but air between their heads.
+    pub fn sees(self, at: Vec2, near: f32, to: Vec2, to_near: f32) -> bool {
+        let (from, by) = (at.at_height(near + 1.55), (to - at).at_height(to_near - near));
+        self == Site::Street || by.length() < 0.1 || ground::sight(from, by * (1.0 / by.length()), by.length(), 0.03) >= by.length() - 0.01
     }
 
     /// What stops a limp body, in the scene's units.
