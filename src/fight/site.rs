@@ -72,14 +72,6 @@ impl Site {
         }
     }
 
-    /// Whether the floor is wet there.
-    pub fn is_wet(self, at: Vec3) -> bool {
-        match self {
-            Site::Street => at.x.abs() < 4.0,
-            Site::House => at.x.abs() < 4.0 && at.z > -0.5,
-        }
-    }
-
     /// Where he can go down into the earth.
     pub fn is_earth(self, at: Vec2, near: f32) -> bool {
         self == Site::Street || ground::is_earth(at, near)

@@ -23,6 +23,7 @@ pub mod moves;
 pub mod night;
 pub mod place;
 pub mod rules;
+pub mod steps;
 pub mod street;
 pub mod teach;
 pub mod words;
@@ -33,6 +34,7 @@ use folk::Someone;
 use man::{Doing, LADDER_HIGH, LADDER_TIME, Man};
 use night::{Came, Card, Kept, Passes, Saying, Scene};
 use place::{BY_DRAIN, BY_HATCH, DRAIN, HATCH, LADDER, M, Place, RUNGS, north};
+use steps::Tread;
 use teach::{Lesson, Teach};
 use rules::{Bar, Case, Choice, Rules, Run, Slot, Upgrade, Vice};
 
@@ -112,7 +114,8 @@ impl Default for Tuning {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    Step { x: f32, y: f32, wet: bool },
+    /// A foot of his comes down, the left one for a `side` of 0.
+    Step { side: u8, tread: Tread, earth: bool },
     Rung,
     /// Another button is chosen, one is leaned on, pressed, or is dark.
     Moved,
@@ -475,8 +478,7 @@ impl Game for World {
 
     fn sound(event: &Event) -> Option<&'static str> {
         Some(match event {
-            Event::Step { wet: true, .. } => "wet_step",
-            Event::Step { .. } => "step",
+            Event::Step { side, tread, earth } => steps::sound(*side, *tread, *earth),
             Event::Rung => "rung",
             Event::Moved => "tick",
             Event::Leans => "lean",

@@ -717,10 +717,11 @@ impl World {
     }
 
     fn card_steps(&mut self, card: Card, on: bool, events: &mut Vec<Event>) {
-        let letters: usize = self.card_lines(card).iter().map(String::len).sum();
+        let lines = self.card_lines(card);
+        let letters: usize = lines.iter().map(String::len).sum();
         let typed = self.since * LETTERS;
         if typed < letters as f32 {
-            if self.tick.is_multiple_of(5) && self.since > 0.3 {
+            if strikes(&lines, (typed - DT * LETTERS).max(0.0) as usize, typed as usize) {
                 events.push(Event::Types);
             }
             if on && self.since > 0.35 {
@@ -1186,7 +1187,6 @@ impl World {
             self.man.vel = Vec2::ZERO;
         }
         let hurt = if self.gauged() { (self.run.wounds as f32 / self.tuning.rules.full as f32 - 0.35).max(0.0) / 0.65 } else { 0.0 };
-        let stood = [0, 1].map(|side| self.man.person.stands_on(side));
         if self.man.doing == Doing::Down {
             let ground = self.man.place.floor(self.man.at) * crate::place::M;
             lies(&mut self.man.person, &crate::man::body().build, Vec2::from_angle(self.man.faces) * -1.1, ground);
@@ -1195,9 +1195,11 @@ impl World {
         let dug = self.dug();
         self.man.is_made(&self.run);
         self.man.is_held(dug, hurt, self.tick);
-        for (side, stood) in stood.into_iter().enumerate() {
-            if !stood && self.man.person.stands_on(side) && self.man.vel.length() > 0.2 {
-                events.push(Event::Step { x: self.man.at.x, y: self.man.at.y, wet: self.man.place == Place::Street });
+        let speed = self.man.vel.length();
+        let lands = self.man.feet.land(&self.man.person, speed);
+        for (side, tread) in (0..).zip(lands) {
+            if let Some(tread) = tread.filter(|_| speed > 0.2) {
+                events.push(Event::Step { side, tread, earth: self.man.place == Place::Den });
             }
         }
         self.man.eye_follows(&self.tuning, dug);
@@ -1207,3 +1209,20 @@ impl World {
 
 /// How many letters a second a card is typed at.
 pub const LETTERS: f32 = 42.0;
+
+/// Whether one of the letters from `from` to `to` is heard: the first of a word of four or more,
+/// so it goes by the words, and is no even rattle.
+fn strikes(lines: &[String], from: usize, to: usize) -> bool {
+    let mut at = 0;
+    for line in lines {
+        let mut word = at;
+        for part in line.split(' ') {
+            if part.len() >= 4 && (from..to).contains(&word) {
+                return true;
+            }
+            word += part.len() + 1;
+        }
+        at += line.len();
+    }
+    false
+}

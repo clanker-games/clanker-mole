@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::man::{Man, toward, wrapped};
 use crate::moves::fight::Kind;
 use crate::place::{M, Place};
+use crate::steps::{self, Tread};
 use crate::{CANVAS_SIZE, World};
 
 pub mod bench;
@@ -43,7 +44,9 @@ pub const ARMS: [Act; 3] = [Act::of(Fight::ACTIONS, "own"), Act::of(Fight::ACTIO
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    Step { at: [f32; 3], wet: bool },
+    /// A foot of his comes down, the left one for a `side` of 0, and one of theirs.
+    Step { at: [f32; 3], side: u8, tread: Tread },
+    TheirStep { at: [f32; 3] },
     /// He swings, springs aside, or has no breath to.
     Swings,
     Springs,
@@ -449,8 +452,8 @@ impl Game for Fight {
 
     fn sound(event: &Event) -> Option<&'static str> {
         Some(match event {
-            Event::Step { wet: true, .. } => "wet_step",
-            Event::Step { .. } => "step",
+            Event::Step { side, tread, .. } => steps::sound(*side, *tread, false),
+            Event::TheirStep { .. } => "their_step",
             Event::Swings | Event::Comes { .. } => "swing",
             Event::Springs => "springs",
             Event::Gasps => "gasp",
@@ -485,6 +488,7 @@ impl Game for Fight {
     fn sound_place(event: &Event) -> Option<[f32; 3]> {
         match event {
             Event::Step { at, .. }
+            | Event::TheirStep { at }
             | Event::Claws { at }
             | Event::Rips { at }
             | Event::Guarded { at }

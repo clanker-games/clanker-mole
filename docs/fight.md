@@ -37,9 +37,11 @@ Suspicion isn't in it, and nothing on the screen names it.
 
 ## Who was asked
 
-Nobody has played it yet but players made of code, in `tests/fighter`, who see a star a fifth to a third of a second after it is there. `cargo run -q --release --example fight_odds -- 200 full` has each fight 200 times. With his own hand, against both: one who only presses claw wins none, one who hides behind his guard none, one who is slow and wrong one time in four 72 in a hundred, one who watches 97. A fight takes them about half a minute. `tests/fight.rs` holds the fight to about that.
+The owner played it on 2027-01-01: "fighting feels good", with the balance and some simple combos for later, and the walking sound "aweful", which was made again the same day and not heard since. Beside him there are players made of code, in `tests/fighter`, who see a star a fifth to a third of a second after it is there. `cargo run -q --release --example fight_odds -- 200 full` has each fight 200 times. With his own hand, against both: one who only presses claw wins none, one who hides behind his guard none, one who is slow and wrong one time in four 72 in a hundred, one who watches 97. A fight takes them about half a minute. `tests/fight.rs` holds the fight to about that.
 
 `--example fight_film` writes the pictures of any such fight as the window draws it.
+
+`--example fight_mix` writes what one sounds like, and `feet:1` says when each foot comes down. A whole step of his is heard, a foot that goes less than 55 cm only scuffs, and one under 18 cm is silent, `src/steps.rs`: before that, all 250 times a foot came down in half a minute sounded alike.
 
 ## What it leaves out
 
