@@ -27516,8 +27516,8 @@ triangle c143 c142 c149 c nudge 140 1
 triangle c143 c149 c148 c nudge 140 1
 triangle c142 c145 c146 c nudge 140 1
 triangle c142 c146 c149 c nudge 140 1
-triangle c150 c151 c152 l nudge 160 17 shine
-triangle c150 c152 c153 l nudge 160 17 shine
+triangle c150 c151 c152 z nudge 179 -9 shine
+triangle c150 c152 c153 z nudge 179 -9 shine
 triangle c154 c155 c156 g nudge 0 1
 triangle c154 c156 c157 g nudge 0 1
 triangle c158 c159 c160 g nudge 0 1
@@ -48262,8 +48262,8 @@ triangle c80 c81 c82 a nudge 120 0
 triangle c81 c78 c82 a nudge 120 0
 triangle c83 c84 c85 e nudge -180 9
 triangle c83 c85 c86 e nudge -180 9
-triangle c87 c88 c89 l nudge 160 34 shine
-triangle c87 c89 c90 l nudge 160 34 shine
+triangle c87 c88 c89 g nudge 162 9 shine
+triangle c87 c89 c90 g nudge 162 9 shine
 triangle c91 c92 c93 b nudge -170 6
 triangle c91 c93 c94 b nudge -170 6
 triangle c95 c96 c97 b nudge -170 6

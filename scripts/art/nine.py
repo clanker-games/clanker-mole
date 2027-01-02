@@ -147,7 +147,7 @@ def hall():
     s.quad((E0,A,CE),(X1,A,CE),(X1,A,G-.02),(E0,A,G-.02),p['brick'])
     mid=(W1+E0)/2;rail(s,(W1+.02,A,G),(W1+.02,B,UM),rail_m);rail(s,(E0-.02,A,UP),(E0-.02,B,UM),rail_m);rail(s,(X0,A-.03,UP),(W1-.1,A-.03,UP),rail_m,posts=False);rail(s,(X1,A+.05,G),(X1,HN-.05,G),rail_m);rail(s,(mid,A,G+.1),(mid,B,DM+.1),M(40,42,44),.5,.8,posts=False)
     # the window half way up, with the rain's light in it
-    s.quad((X0-.02,-3.45,UM+1.15),(X0-.02,-2.55,UM+1.15),(X0-.02,-2.55,UM+2.35),(X0-.02,-3.45,UM+2.35),M(74,104,112,1));[s.box(X0-.02,a,UM+1.15,X0+.04,a+.05,UM+2.35,wood,ink=False) for a in (-3.47,-3.02,-2.58)];[s.box(X0-.02,-3.5,z,X0+(.05 if z<3.5 else .12),-2.5,z+.05,wood,ink=False) for z in (UM+1.12,UM+1.75,UM+2.33)]
+    s.quad((X0-.02,-3.45,UM+1.15),(X0-.02,-2.55,UM+1.15),(X0-.02,-2.55,UM+2.35),(X0-.02,-3.45,UM+2.35),M(58,84,92,1));[s.box(X0-.02,a,UM+1.15,X0+.04,a+.05,UM+2.35,wood,ink=False) for a in (-3.47,-3.02,-2.58)];[s.box(X0-.02,-3.5,z,X0+(.05 if z<3.5 else .12),-2.5,z+.05,wood,ink=False) for z in (UM+1.12,UM+1.75,UM+2.33)]
     s.lamp((X0+.5,-3.0,UM+1.9),3.6,(104,150,168),2.0)
     # dirt
     for x,z,w,h in ((-15.9,6.2,1.4,1.7),(-13.9,5.6,.9,1.1),(-11.8,3.2,1.2,1.3),(-9.0,3.2,1.5,.8)): run(s,'x',S+.008,x,w,z,h,damp,q)
@@ -292,7 +292,7 @@ def cellar():
     y0,y1=-13.3,-12.1
     s.quad((CX,y0,-1.55),(CX,y1,-1.55),(-5.1,y1,.1),(-5.1,y0,.1),iron.k(1.5));s.quad((CX,y0,-.55),(CX,y1,-.55),(-5.1,y1,.12),(-5.1,y0,.12),brick.k(.8))
     for y in (y0,y1): s.tri((CX,y,-1.55),(-5.1,y,.1),(CX,y,-.55),brick.k(.7))
-    s.quad((-5.45,y0,-.55),(-5.45,y1,-.55),(-5.45,y1,.1),(-5.45,y0,.1),M(112,150,160,1));[s.box(-5.55,y0+.2*i,-.6,-5.5,y0+.03+.2*i,.1,iron,ink=False) for i in range(1,6)]
+    s.quad((-5.45,y0,-.55),(-5.45,y1,-.55),(-5.45,y1,.1),(-5.45,y0,.1),M(50,70,76,1));[s.box(-5.55,y0+.2*i,-.6,-5.5,y0+.03+.2*i,.1,iron,ink=False) for i in range(1,6)]
     s.lamp((CX-.35,-12.7,-.85),5.2,(128,176,190),3.0);s.lamp((CX-1.5,-12.0,-.9),4.4,(118,164,180),1.9)
     # the copper where the house does its washing, still warm
     x,y=-15.35,-13.5
